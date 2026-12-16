@@ -36,7 +36,7 @@ class WaterTest {
         repeat(600) { sim.advance(WaterSimulation.STEP) }
         assertEquals(1f, sim.upX, 0.01f)
         assertEquals(0f, sim.upY, 0.01f)
-        assertTrue(sim.surge.peak() < 0.003f)
+        assertTrue(sim.surge.peak() < 0.01f)
     }
 
     @Test
@@ -63,8 +63,8 @@ class WaterTest {
             sim.advance(WaterSimulation.STEP)
         }
         assertTrue(sim.ripples.heights.all { it.isFinite() && abs(it) < 0.5f })
-        assertTrue(sim.surge.peak() < 0.5f)
-        assertEquals(0f, sim.surge.heights.sum(), 0.01f)
+        assertTrue(sim.surge.heights.all { it.isFinite() && it > -0.33f && it < 1.5f })
+        assertEquals(0f, sim.surge.heights.sum(), 0.05f)
     }
 
     @Test
@@ -127,5 +127,41 @@ class WaterTest {
         assertEquals(0, bottle.undo().todayMl)
         assertEquals(bottle.days, Tracker.decodeHistory(bottle.encodeHistory()))
         assertEquals(2000, bottle.withSettings(4, 250).days.getValue(9).goalMl)
+    }
+
+    @Test
+    fun shakingThrowsWaterInTheAirAndItFallsBack() {
+        val sim = WaterSimulation(2.2f, Random(9))
+        sim.snapFill(0.5f)
+        var airborne = 0
+        repeat(120) { frame ->
+            sim.setLinearAcceleration(if (frame / 12 % 2 == 0) 14f else -14f, 0f, 0f)
+            sim.advance(WaterSimulation.STEP)
+            airborne = maxOf(airborne, sim.splashes.count)
+        }
+        assertTrue(airborne > 50)
+        sim.setLinearAcceleration(0f, 0f, 0f)
+        repeat(600) { sim.advance(WaterSimulation.STEP) }
+        assertEquals(0, sim.splashes.count)
+        assertEquals(0.5f, sim.fill, 0f)
+    }
+
+    @Test
+    fun emptyingDrainsSteadilyUntilTheWaterLeavesTheScreen() {
+        val sim = WaterSimulation(2.2f, Random(10))
+        sim.snapFill(0.5f)
+        sim.pourTo(0f)
+        var previous = sim.level
+        var frames = 0
+        while (sim.fill > 0f && frames < 600) {
+            sim.advance(WaterSimulation.STEP)
+            assertTrue(sim.level <= previous + 0.0001f)
+            previous = sim.level
+            frames++
+        }
+        assertEquals(0f, sim.fill, 0f)
+        assertTrue(frames < 100)
+        // Il pelo dell'acqua è uscito dal bordo in basso prima di sparire.
+        assertTrue(sim.level < -1.1f - 0.2f)
     }
 }

@@ -23,6 +23,12 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
 
     private var scene = 0
     private var sprites = 0
+    private var blobs = 0
+    private var merge = 0
+    private var splashTexture = 0
+    private var framebuffer = 0
+    private var fieldWidth = 1
+    private var fieldHeight = 1
     private var texture = 0
     private var surgeTexture = 0
     private lateinit var surgeBuffer: FloatBuffer
@@ -35,6 +41,8 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
 
     private lateinit var rippleBuffer: FloatBuffer
     private var spriteData = FloatArray(0)
+    private var blobData = FloatArray(0)
+    private lateinit var blobBuffer: FloatBuffer
     private lateinit var spriteBuffer: FloatBuffer
 
     fun setFill(fill: Float, pour: Boolean) {
@@ -46,18 +54,27 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         scene = program(Shaders.SCENE_VERTEX, Shaders.SCENE_FRAGMENT)
         sprites = program(Shaders.SPRITE_VERTEX, Shaders.SPRITE_FRAGMENT)
+        blobs = program(Shaders.BLOB_VERTEX, Shaders.BLOB_FRAGMENT)
+        merge = program(Shaders.SCENE_VERTEX, Shaders.MERGE_FRAGMENT)
         uniforms.clear()
-        val names = listOf("uRes", "uTime", "uUp", "uLevel", "uFlat", "uFill", "uChord", "uSway", "uTilt", "uRipple", "uSurge")
+        val names = listOf("uRes", "uTime", "uUp", "uLevel", "uFlat", "uFill", "uChord", "uSway", "uSurgeScale", "uTilt", "uRipple", "uSurge")
         for (name in names) {
             uniforms[name] = GLES30.glGetUniformLocation(scene, name)
         }
         uniforms["uHeight"] = GLES30.glGetUniformLocation(sprites, "uHeight")
+        uniforms["blobHeight"] = GLES30.glGetUniformLocation(blobs, "uHeight")
+        uniforms["mergeField"] = GLES30.glGetUniformLocation(merge, "uField")
+        uniforms["mergeRes"] = GLES30.glGetUniformLocation(merge, "uRes")
 
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0)
         texture = ids[0]
         GLES30.glGenTextures(1, ids, 0)
         surgeTexture = ids[0]
+        GLES30.glGenTextures(1, ids, 0)
+        splashTexture = ids[0]
+        GLES30.glGenFramebuffers(1, ids, 0)
+        framebuffer = ids[0]
         GLES30.glGenBuffers(1, ids, 0)
         vbo = ids[0]
         lastFrame = 0L
@@ -81,6 +98,27 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
         createTexture(texture, field.cols, field.rows)
         surgeBuffer = floats(sim.surge.size)
         createTexture(surgeTexture, sim.surge.size, 1)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        // Il campo degli schizzi è a un terzo di risoluzione: basta e costa pochissimo.
+        fieldWidth = maxOf(width / 3, 1)
+        fieldHeight = maxOf(height / 3, 1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, splashTexture)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, fieldWidth, fieldHeight, 0,
+            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null,
+        )
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, splashTexture, 0,
+        )
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        blobData = FloatArray(sim.splashes.capacity * 6 * 4)
+        blobBuffer = floats(blobData.size)
+
         // Fino a due quadrilateri per particella (la scia delle gocce veloci).
         spriteData = FloatArray(sim.particles.capacity * 2 * 6 * FLOATS_PER_VERTEX)
         spriteBuffer = floats(spriteData.size)
@@ -126,12 +164,66 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uniform("uFill"), sim.fill)
         GLES30.glUniform2f(uniform("uChord"), sim.sMin, sim.sMax)
         GLES30.glUniform1f(uniform("uSway"), sim.sway)
+        GLES30.glUniform1f(uniform("uSurgeScale"), sim.surgeScale)
         GLES30.glUniform2f(uniform("uTilt"), input.tiltX, input.tiltY)
         GLES30.glUniform1i(uniform("uRipple"), 0)
         GLES30.glUniform1i(uniform("uSurge"), 1)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
 
+        drawSplashes(sim)
         drawParticles(sim)
+    }
+
+    private fun drawSplashes(sim: WaterSimulation) {
+        val fluid = sim.splashes
+        if (fluid.count == 0) return
+        val r = SplashFluid.RADIUS * 0.72f
+        var n = 0
+        fun vertex(x: Float, y: Float, lx: Float, ly: Float) {
+            blobData[n++] = x; blobData[n++] = y
+            blobData[n++] = lx; blobData[n++] = ly
+        }
+        for (i in 0 until fluid.count) {
+            val x = fluid.x[i]
+            val y = fluid.y[i]
+            vertex(x - r, y - r, -1f, -1f)
+            vertex(x + r, y - r, 1f, -1f)
+            vertex(x + r, y + r, 1f, 1f)
+            vertex(x - r, y - r, -1f, -1f)
+            vertex(x + r, y + r, 1f, 1f)
+            vertex(x - r, y + r, -1f, 1f)
+        }
+        blobBuffer.clear()
+        blobBuffer.put(blobData, 0, n).flip()
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
+        GLES30.glViewport(0, 0, fieldWidth, fieldHeight)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+        GLES30.glUseProgram(blobs)
+        GLES30.glUniform1f(uniform("blobHeight"), sim.height)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, n * 4, blobBuffer, GLES30.GL_STREAM_DRAW)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glEnableVertexAttribArray(1)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 16, 0)
+        GLES30.glVertexAttribPointer(1, 2, GLES30.GL_FLOAT, false, 16, 8)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, n / 4)
+        GLES30.glDisableVertexAttribArray(0)
+        GLES30.glDisableVertexAttribArray(1)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(merge)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, splashTexture)
+        GLES30.glUniform1i(uniform("mergeField"), 2)
+        GLES30.glUniform2f(uniform("mergeRes"), width.toFloat(), height.toFloat())
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
 
     private fun drawParticles(sim: WaterSimulation) {

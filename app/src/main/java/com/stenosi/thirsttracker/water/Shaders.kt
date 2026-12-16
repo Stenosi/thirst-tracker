@@ -19,6 +19,7 @@ uniform float uFlat;
 uniform float uFill;
 uniform vec2 uChord;
 uniform float uSway;
+uniform float uSurgeScale;
 uniform sampler2D uSurge;
 uniform vec2 uTilt;
 uniform sampler2D uRipple;
@@ -29,7 +30,7 @@ const float PI = 3.14159265;
 
 float ripple(vec2 uv) { return texture(uRipple, clamp(uv, 0.0, 1.0)).r; }
 
-float surge(float u) { return texture(uSurge, vec2(clamp(u, 0.0, 1.0), 0.5)).r; }
+float surge(float u) { return texture(uSurge, vec2(clamp(u, 0.0, 1.0), 0.5)).r * uSurgeScale; }
 
 vec2 rippleSlope(vec2 uv) {
     vec2 e = vec2(1.0 / 64.0, 1.0 / 128.0);
@@ -159,7 +160,7 @@ void main() {
     float u = clamp((s - uChord.x) / (uChord.y - uChord.x), 0.0, 1.0);
 
     float slosh = surge(u);
-    float wet = smoothstep(0.0, 0.03, uFill);
+    float wet = step(0.001, uFill);
     float idle = sin(s * 14.0 + uTime * 1.9) * 0.0022 + sin(s * 23.0 - uTime * 2.6) * 0.0014;
 
     // Spessore apparente della superficie: cresce inclinando il telefono all'indietro,
@@ -174,7 +175,13 @@ void main() {
     // Alone di luce sopra l'acqua.
     color += vec3(0.02, 0.10, 0.14) * exp(-max(d - back, 0.0) * 22.0) * wet;
 
-    float inSurface = smoothstep(-px, px, back - d) * wet;
+    // Sul tavolo l'acqua che finisce si ritira verso lo scarico, invece di sbiadire.
+    float reach = smoothstep(0.0, 0.16, uFill) * (uRes.y / uRes.x + 0.2);
+    float shore = length(p - vec2(0.0, -0.25)) - reach
+        + 0.025 * sin(p.x * 21.0 + uTime) * sin(p.y * 17.0 - uTime * 0.7);
+    float puddle = mix(1.0, smoothstep(px * 2.0, -px * 2.0, shore), flatView * step(uFill, 0.1599));
+
+    float inSurface = smoothstep(-px, px, back - d) * wet * puddle;
     if (inSurface > 0.0) {
         float v = clamp((d - front) / max(back - front, 0.001), 0.0, 1.0);
         vec2 screenUv = vec2(p.x + 0.5, gl_FragCoord.y / uRes.y);
@@ -183,10 +190,11 @@ void main() {
         vec3 top = surfaceColor(uv, p, viewDepth, flatView);
         float rim = smoothstep(4.0 * px, 0.0, abs(back - d)) * (1.0 - flatView);
         top += vec3(0.45, 0.70, 0.82) * rim;
+        top += vec3(0.5, 0.8, 0.9) * exp(-abs(shore) * 70.0) * flatView * step(uFill, 0.1599);
         color = mix(color, top, inSurface);
     }
 
-    float inBody = smoothstep(-px, px, front - d) * wet;
+    float inBody = smoothstep(-px, px, front - d) * wet * puddle;
     if (inBody > 0.0) {
         float depth = max(front - d, 0.0);
         vec2 slope = rippleSlope(vec2(u, 0.06 + depth * 0.5)) * exp(-depth * 4.0);
@@ -267,6 +275,55 @@ void main() {
         c = vec4(vec3(0.30, 0.55, 0.70) * glow + vec3(shine * 0.85), a);
     }
     outColor = c * mask;
+}
+"""
+
+    // Schizzi: ogni particella lascia una macchia morbida; dove le macchie si sommano è acqua.
+    const val BLOB_VERTEX = """#version 300 es
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in vec2 aLocal;
+uniform float uHeight;
+out vec2 vLocal;
+void main() {
+    vLocal = aLocal;
+    gl_Position = vec4(aPos.x * 2.0, aPos.y * 2.0 / uHeight, 0.0, 1.0);
+}
+"""
+
+    const val BLOB_FRAGMENT = """#version 300 es
+precision mediump float;
+in vec2 vLocal;
+out vec4 outColor;
+void main() {
+    float r2 = dot(vLocal, vLocal);
+    if (r2 >= 1.0) discard;
+    float a = (1.0 - r2) * (1.0 - r2);
+    outColor = vec4(a * 0.30);
+}
+"""
+
+    const val MERGE_FRAGMENT = """#version 300 es
+precision mediump float;
+uniform sampler2D uField;
+uniform vec2 uRes;
+out vec4 outColor;
+void main() {
+    vec2 uv = gl_FragCoord.xy / uRes;
+    vec2 e = 2.5 / vec2(textureSize(uField, 0));
+    float f = texture(uField, uv).r;
+    float mask = smoothstep(0.12, 0.19, f);
+    if (mask <= 0.0) discard;
+    vec2 g = vec2(texture(uField, uv + vec2(e.x, 0.0)).r - texture(uField, uv - vec2(e.x, 0.0)).r,
+                  texture(uField, uv + vec2(0.0, e.y)).r - texture(uField, uv - vec2(0.0, e.y)).r);
+    // Normale finta dalla pendenza del campo: dà ai grumi volume e riflessi.
+    vec3 n = normalize(vec3(-g * 3.4, 0.35));
+    float rim = 1.0 - smoothstep(0.16, 0.45, f);
+    vec3 body = mix(vec3(0.03, 0.34, 0.66), vec3(0.16, 0.70, 0.92), clamp(n.y * 0.6 + 0.5, 0.0, 1.0));
+    float spec = pow(max(dot(n, normalize(vec3(-0.45, 0.65, 0.6))), 0.0), 24.0);
+    float low = pow(max(dot(n, normalize(vec3(0.4, -0.75, 0.5))), 0.0), 6.0);
+    vec3 c = body + vec3(0.55, 0.85, 0.95) * rim * 0.55 + vec3(spec) * 0.85 + vec3(0.25, 0.55, 0.65) * low * 0.5;
+    float a = mask * mix(0.92, 0.74, smoothstep(0.3, 0.9, f));
+    outColor = vec4(c * a, a);
 }
 """
 }

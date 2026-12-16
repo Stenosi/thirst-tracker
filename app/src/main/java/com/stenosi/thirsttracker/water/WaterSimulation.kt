@@ -24,6 +24,7 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
     val ripples = RippleField(64, 128)
     val particles = Particles()
     val surge = Surge()
+    val splashes = SplashFluid()
     private val solver = LevelSolver(height)
 
     // Ingressi dai sensori (m/s^2 e rad/s, assi del telefono).
@@ -59,6 +60,8 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
     var fill = 0f
         private set
     private var fillVelocity = 0f
+    private var drainSpeed = 0f
+    private var splashCooldown = 0f
     var level = 0f
         private set
     val sMin get() = solver.sMin
@@ -93,6 +96,8 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         landed = value
         fill = value
         fillVelocity = 0f
+        drainSpeed = 0f
+        splashes.clear()
         pourLeft = 0f
         solveLevel()
         if (value > 0f) repeat(14) { spawnGlassDrop() }
@@ -117,6 +122,7 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
                 if (particles.type[i] == Particles.POUR) particles.volume[i] = 0f
                 if (value <= 0f) particles.type[i] = Particles.NONE
             }
+            if (value <= 0f) splashes.clear()
         }
     }
 
@@ -164,7 +170,7 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         // In piano la proiezione della gravità è rumore: si tiene l'ultimo angolo valido.
         val authority = smooth(0.12f, 0.38f, planar)
         val error = if (authority > 0f) wrap(atan2(gx, gy) - angle) else 0f
-        val angleAcceleration = error * 65f * authority - angleVelocity * 6.5f
+        val angleAcceleration = error * 60f * authority - angleVelocity * 12f
         angleVelocity += angleAcceleration * STEP
         angle = wrap(angle + angleVelocity * STEP)
         upX = sin(angle)
@@ -175,9 +181,10 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         val wet = fill >= DRY
 
         // L'acqua resta indietro rispetto al telefono: spinta opposta all'accelerazione.
-        val push = (-deadZone(along) * 0.34f - angleAcceleration * 0.035f - deadZone(spin) * 0.05f) * calm
-        surge.step(if (wet) push else 0f, STEP)
-        sway += (surge.flow * 0.6f - sway * 2.5f) * STEP
+        val vertical = ax * upX + ay * upY
+        val push = (-deadZone(along) * 0.6f - angleAcceleration * 0.06f - deadZone(spin) * 0.1f) * calm
+        surge.step(if (wet) push else 0f, STEP, 1f + deadZone(vertical) / 9.81f * calm)
+        sway += (surge.flow * 0.25f - sway * 2.5f) * STEP
 
         val shake = sqrt(ax * ax + ay * ay + az * az)
         if (wet && shake > 1.2f) {
@@ -185,15 +192,8 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
             if (random.nextFloat() < 0.55f) {
                 ripples.disturb(random.nextFloat(), random.nextFloat(), jitter(0.004f * power), 3)
             }
-            if (shake > 7f && flatness < 0.7f && random.nextFloat() < 0.25f) splash(power, random.nextFloat())
         }
-        // L'ondata che sbatte contro una parete schizza in alto.
-        if (wet && flatness < 0.7f && abs(surge.flow) > 0.06f) {
-            val u = if (surge.flow > 0f) 1f else 0f
-            if (surge.at(u) > 0.05f && random.nextFloat() < 0.6f) {
-                splash(min(abs(surge.flow) * 25f, 12f), u)
-            }
-        }
+        splashStep(shake, along, wet)
         // In piano, inclinare appena il telefono muove la superficie dal lato basso.
         if (wet && flatness > 0.8f && abs(angleVelocity) + shake > 0.5f && random.nextFloat() < 0.2f) {
             ripples.disturb(0.5f - gx * 0.2f, 0.5f - gy * 0.2f, 0.003f, 6)
@@ -204,9 +204,17 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         }
 
         if (pourLeft <= 0f && particles.count(Particles.POUR) == 0) landed = targetFill
-        fillVelocity += ((landed - fill) * 30f - fillVelocity * 10f) * STEP
-        fill = (fill + fillVelocity * STEP).coerceIn(0f, 1f)
-        if (targetFill <= 0f && fill < DRY) fill = 0f
+        if (landed < fill - 0.0005f && fillVelocity <= 0.001f) {
+            // Si svuota come una bottiglia: prende velocità e va fino in fondo, senza rallentare.
+            drainSpeed = min(drainSpeed + DRAIN_ACCELERATION * STEP, DRAIN_SPEED)
+            fill = max(fill - drainSpeed * STEP, landed)
+            fillVelocity = 0f
+            if (random.nextFloat() < 0.3f) ripples.disturb(random.nextFloat(), random.nextFloat(), 0.004f, 3)
+        } else {
+            drainSpeed = 0f
+            fillVelocity += ((landed - fill) * 30f - fillVelocity * 10f) * STEP
+            fill = (fill + fillVelocity * STEP).coerceIn(0f, 1f)
+        }
         solveLevel()
 
         ripples.step()
@@ -222,10 +230,80 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         if (fill >= DRY && random.nextFloat() < 0.004f && particles.count(Particles.GLASS) < 18) spawnGlassDrop()
     }
 
-    /** Pieno al massimo il pelo dell'acqua esce dallo schermo; a zero non c'è niente. */
+    /**
+     * Pieno al massimo il pelo dell'acqua esce dallo schermo in alto; avvicinandosi a zero
+     * scende sotto il bordo in basso, così l'acqua se ne va senza dissolvenze.
+     */
     private fun solveLevel() {
         val solved = solver.solve(upX, upY, fill)
-        level = if (fill < DRY) solved - 1f else solved + smooth(0.93f, 1f, fill) * OVERFLOW
+        level = solved + smooth(0.93f, 1f, fill) * OVERFLOW - (1f - smooth(0f, 0.07f, fill)) * UNDERFLOW
+    }
+
+    /** Pezzi d'acqua che si staccano quando le ondate sbattono o il telefono viene scosso. */
+    private fun splashStep(shake: Float, along: Float, wet: Boolean) {
+        splashCooldown -= STEP
+        if (wet && flatness < 0.6f && fill < 0.96f && splashCooldown <= 0f) {
+            val wall = if (surge.flow > 0f) 0.96f else 0.04f
+            if (abs(surge.flow) > 0.22f && surge.at(wall) > 0.04f) {
+                // L'onda risale la parete e si stacca verso l'alto e verso l'interno.
+                val inward = if (wall > 0.5f) -1f else 1f
+                val speed = min(abs(surge.flow) * 2.2f, 1.6f)
+                burst(wall, 0.5f + speed, inward * (0.1f + speed * 0.3f), (10 + speed * 24).toInt())
+                splashCooldown = 0.2f
+            } else if (shake > 6f) {
+                val power = min(shake - 6f, 14f)
+                burst(
+                    0.15f + random.nextFloat() * 0.7f,
+                    0.5f + power * 0.07f,
+                    -along * 0.08f + jitter(0.25f),
+                    (8 + power * 1.7f).toInt(),
+                )
+                splashCooldown = 0.18f
+            }
+        }
+
+        // In aria agiscono la gravità e, al contrario, i movimenti del telefono.
+        val halfH = height / 2f
+        splashes.step(
+            -upX * SPLASH_GRAVITY - deadZone(ax) * 0.25f,
+            -upY * SPLASH_GRAVITY - deadZone(ay) * 0.25f,
+            STEP, 0.5f, halfH,
+        )
+        var i = 0
+        while (i < splashes.count) {
+            val px = splashes.x[i]
+            val py = splashes.y[i]
+            val d = px * upX + py * upY
+            val u = surfaceU(px, py)
+            val falling = splashes.velocityX(i) * upX + splashes.velocityY(i) * upY < 0f
+            val back = falling && d < level + surfaceOffset(u, 0.3f) - 0.01f && splashes.age(i) > 0.08f
+            if (back || splashes.age(i) > 4f || !wet || flatness > 0.7f) {
+                if (back && random.nextFloat() < 0.12f) {
+                    ripples.disturb(u, random.nextFloat(), -0.006f, 2)
+                }
+                splashes.remove(i)
+            } else {
+                i++
+            }
+        }
+    }
+
+    private fun burst(u: Float, up: Float, side: Float, amount: Int) {
+        val s = solver.sMin + (solver.sMax - solver.sMin) * u
+        val d = level + surfaceOffset(u, 0.3f)
+        val cx = upY * s + upX * d
+        val cy = -upX * s + upY * d
+        repeat(amount) {
+            // Un grumo compatto, con velocità diverse al suo interno: in volo si allunga e si rompe.
+            val ox = jitter(0.035f)
+            val oy = jitter(0.035f)
+            val lift = up * (0.7f + random.nextFloat() * 0.6f)
+            val slide = side + jitter(0.18f)
+            splashes.add(
+                (cx + ox).coerceIn(-0.5f, 0.5f), cy + oy,
+                upX * lift + upY * slide, upY * lift - upX * slide,
+            )
+        }
     }
 
     private fun pourStep() {
@@ -251,21 +329,6 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
                 landed = min(landed + dropVolume, targetFill)
             }
         }
-    }
-
-    private fun splash(power: Float, u: Float) {
-        val s = solver.sMin + (solver.sMax - solver.sMin) * u
-        val d = level + surfaceOffset(u, 0.3f)
-        val up = 0.25f + random.nextFloat() * power * 0.11f
-        // Rimbalza indietro dalla parete.
-        val side = if (u > 0.9f) -random.nextFloat() * 0.6f else if (u < 0.1f) random.nextFloat() * 0.6f else
-            surge.flow + jitter(0.35f)
-        particles.spawn(
-            Particles.DROP,
-            (upY * s + upX * d).coerceIn(-0.49f, 0.49f), -upX * s + upY * d,
-            upX * up + upY * side, upY * up - upX * side,
-            0.005f + random.nextFloat() * 0.012f,
-        )
     }
 
     /** La goccia versata entra in acqua: livello, cerchi, schizzi e bollicine. */
@@ -377,8 +440,10 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
 
     /** Scostamento del pelo dell'acqua in [u] (0..1 lungo la corda), come nello shader. */
     fun surfaceOffset(u: Float, v: Float): Float =
-        surge.at(u) +
-            ripples.heightAt(u, v)
+        surge.at(u) * surgeScale + ripples.heightAt(u, v)
+
+    /** Con poca acqua le ondate sono piccole. */
+    val surgeScale get() = (fill * 4f).coerceAtMost(1f)
 
     private fun surfaceU(x: Float, y: Float): Float =
         ((x * upY - y * upX - solver.sMin) / (solver.sMax - solver.sMin)).coerceIn(0f, 1f)
@@ -409,8 +474,12 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         const val STEP = 1f / 60f
 
         /** Sotto questa soglia lo schermo è asciutto. */
-        const val DRY = 0.004f
+        const val DRY = 0.001f
         private const val OVERFLOW = 0.4f
+        private const val UNDERFLOW = 0.3f
+        private const val DRAIN_SPEED = 0.55f
+        private const val DRAIN_ACCELERATION = 1.6f
+        private const val SPLASH_GRAVITY = 3.4f
         private const val POUR_SECONDS = 0.7f
         private const val POUR_DROPS = 44f
 
