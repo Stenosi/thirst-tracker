@@ -181,6 +181,11 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
             ripples.disturb(0.5f - gx * 0.2f, 0.5f - gy * 0.2f, 0.003f, 6)
         }
 
+        // Sul tavolo ogni tanto cade una goccia: si vedono i cerchi allargarsi.
+        if (flatness > 0.8f && !reducedMotion && random.nextFloat() < 0.014f) {
+            ripples.disturb(random.nextFloat(), random.nextFloat(), -0.009f, 2)
+        }
+
         fillVelocity += ((targetFill - fill) * 14f - fillVelocity * 6f) * STEP
         fill = (fill + fillVelocity * STEP).coerceIn(0f, 0.98f)
         level = solver.solve(upX, upY, fill)
@@ -342,7 +347,7 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         const val STEP = 1f / 60f
 
         /** Anche a zero bicchieri resta un fondo d'acqua da guardare. */
-        const val MIN_FILL = 0.10f
+        const val MIN_FILL = 0.16f
         const val MAX_FILL = 0.88f
 
         fun fillFor(glasses: Int, goal: Int): Float =

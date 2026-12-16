@@ -46,6 +46,33 @@ float caustic(vec2 p, float t) {
     return pow(clamp(c / 4.2, 0.0, 1.0), 4.0);
 }
 
+vec2 hash2(vec2 p) {
+    vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+// Rete di luce sul fondo, senza ripetizioni: i bordi tra celle che si muovono.
+float causticNet(vec2 p, float t) {
+    p += 0.35 * vec2(sin(p.y * 1.3 + t), cos(p.x * 1.1 - t * 0.8));
+    vec2 cell = floor(p);
+    vec2 f = fract(p);
+    float first = 8.0;
+    float second = 8.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            vec2 h = hash2(cell + o);
+            vec2 point = o + 0.5 + 0.4 * sin(t * (0.7 + h) + 6.2831 * h);
+            float d = length(point - f);
+            if (d < first) { second = first; first = d; }
+            else if (d < second) { second = d; }
+        }
+    }
+    float edge = 1.0 - smoothstep(0.0, 0.45, second - first);
+    return edge * edge * edge;
+}
+
 vec3 airColor(vec2 p) {
     float g = gl_FragCoord.y / uRes.y;
     vec3 c = mix(vec3(0.015, 0.045, 0.085), vec3(0.045, 0.115, 0.19), g);
@@ -91,7 +118,11 @@ vec3 surfaceColor(vec2 uv, vec2 p, float viewDepth, float flatView) {
 
     // Il fondo, visto attraverso l'acqua: più profondo quando hai bevuto di più.
     vec2 bed = p - n.xy * (0.05 + 0.12 * viewDepth);
-    float light = caustic(bed * 12.0, uTime * 0.7);
+    float light = flatView < 0.999 ? caustic(bed * 12.0, uTime * 0.7) : 0.0;
+    if (flatView > 0.001) {
+        float net = causticNet(bed * 6.5, uTime * 0.9) * 0.75 + causticNet(bed * 11.0 + 7.3, uTime * 1.2) * 0.35;
+        light = mix(light, net, flatView);
+    }
     vec3 shallow = vec3(0.10, 0.62, 0.82);
     vec3 deep = vec3(0.008, 0.19, 0.45);
     vec3 under = mix(shallow, deep, viewDepth);
@@ -106,6 +137,11 @@ vec3 surfaceColor(vec2 uv, vec2 p, float viewDepth, float flatView) {
     float glint = pow(max(dot(r, lightDir), 0.0), 14.0);
     c += vec3(1.0) * spec * 0.95 + vec3(0.35, 0.55, 0.65) * glint * 0.22;
     c += vec3(0.55, 0.80, 0.90) * clamp(length(slope) * 9.0, 0.0, 0.25);
+
+    // Il riflesso morbido di una finestra, che scorre quando muovi il telefono.
+    vec2 w = p + uTilt * 0.9 + n.xy * 0.35 - vec2(-0.14, 0.42);
+    float window = exp(-dot(w * vec2(3.2, 1.7), w * vec2(3.2, 1.7)));
+    c += vec3(0.55, 0.75, 0.85) * window * 0.34 * flatView;
     return c;
 }
 
