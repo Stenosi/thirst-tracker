@@ -20,7 +20,9 @@ Serve JDK 17+ e Android SDK 36.
 - `ui/` Compose
 
 ## Regole
-- La simulazione (`water/` tranne renderer, view) non dipende da Android: si testa sulla JVM.
+- La simulazione (`water/` tranne renderer, view, `GlassPass`) non dipende da Android: si testa sulla JVM.
+- Acqua: `Surge` (acque basse non lineari), `RippleField` (increspature), `SplashFluid` (pezzi che si staccano).
+- Liquid Glass nostro, senza librerie: lo disegna `GlassPass` rifrangendo la scena; in Compose si usa `GlassButton`/`liquidGlass`. Dentro i pannelli niente vetro su vetro: `FillButton`.
 - `WaterSimulation.surfaceOffset` e la somma `surge + ripple` nello shader devono restare uguali.
 - Onde e tocchi non cambiano mai il volume (`Surge` lo conserva, `RippleField` toglie la media): il livello dipende solo da quanto si è bevuto.
 - A zero lo schermo è asciutto, all'obiettivo è tutto pieno (`WaterSimulation.fillFor`).

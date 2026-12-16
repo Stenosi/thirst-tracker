@@ -1,6 +1,8 @@
 package com.stenosi.thirsttracker.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,13 +66,17 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
         AndroidView(factory = { water }, modifier = Modifier.fillMaxSize())
 
         val tracker = state ?: return@Box
+        // Con un pannello aperto i comandi si fanno da parte.
+        val controls by animateFloatAsState(
+            if (panel == Panel.NONE) 1f else 0f, tween(220), label = "controls",
+        )
         fun add(ml: Int) {
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             if (!tracker.reached && tracker.todayMl + ml >= tracker.goalMl) water.celebrate()
             viewModel.add(ml)
         }
 
-        TopBar(tracker, onHistory = { panel = Panel.HISTORY }, onSettings = { panel = Panel.SETTINGS })
+        TopBar(tracker, controls, onHistory = { panel = Panel.HISTORY }, onSettings = { panel = Panel.SETTINGS })
 
         Column(
             Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 84.dp),
@@ -98,31 +103,26 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassButton(
-                { viewModel.undo() }, Modifier.size(60.dp), CircleShape,
-                enabled = tracker.todayMl > 0, label = "Annulla",
+                "undo", { viewModel.undo() }, Modifier.size(62.dp),
+                enabled = tracker.todayMl > 0, visibility = controls, label = "Annulla",
             ) { Icon(R.drawable.ic_undo) }
-            GlassButton({ add(tracker.glassMl) }, Modifier.width(180.dp).height(72.dp), strength = 1.9f) {
+            GlassButton("add", { add(tracker.glassMl) }, Modifier.width(184.dp).height(72.dp), visibility = controls) {
                 Text(
                     "+ ${tracker.glassMl} ml",
                     color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, style = textShadow,
                 )
             }
-            GlassButton({ panel = Panel.BOTTLE }, Modifier.size(60.dp), CircleShape, label = "Da una bottiglia") {
-                Icon(R.drawable.ic_bottle)
-            }
+            GlassButton(
+                "bottle", { panel = Panel.BOTTLE }, Modifier.size(62.dp),
+                visibility = controls, label = "Da una bottiglia",
+            ) { Icon(R.drawable.ic_bottle) }
         }
 
         when (panel) {
             Panel.SETTINGS -> SettingsSheet(
-                tracker, update, viewModel::checkForUpdate, onClose = { panel = Panel.NONE },
-            ) { goal, ml ->
-                viewModel.settings(goal, ml)
-                panel = Panel.NONE
-            }
-            Panel.BOTTLE -> BottleSheet({ panel = Panel.NONE }) { ml ->
-                add(ml)
-                panel = Panel.NONE
-            }
+                tracker, update, viewModel::checkForUpdate, onClosed = { panel = Panel.NONE },
+            ) { goal, ml -> viewModel.settings(goal, ml) }
+            Panel.BOTTLE -> BottleSheet({ panel = Panel.NONE }) { ml -> add(ml) }
             Panel.HISTORY -> HistorySheet(tracker) { panel = Panel.NONE }
             Panel.NONE -> Unit
         }
@@ -130,20 +130,24 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
 }
 
 @Composable
-private fun TopBar(tracker: Tracker, onHistory: () -> Unit, onSettings: () -> Unit) {
+private fun TopBar(tracker: Tracker, visibility: Float, onHistory: () -> Unit, onSettings: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlassButton(onHistory, Modifier.height(48.dp), label = "Streak e storico") {
+        GlassButton(
+            "streak", onHistory, Modifier.height(50.dp), visibility = visibility, label = "Streak e storico",
+        ) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (tracker.reached) R.drawable.ic_flame_on else R.drawable.ic_flame)
                 Spacer(Modifier.width(6.dp))
                 Text("${tracker.streak()}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        GlassButton(onSettings, Modifier.size(48.dp), CircleShape, label = "Opzioni") { Icon(R.drawable.ic_tune) }
+        GlassButton("options", onSettings, Modifier.size(50.dp), visibility = visibility, label = "Opzioni") {
+            Icon(R.drawable.ic_tune)
+        }
     }
 }
 

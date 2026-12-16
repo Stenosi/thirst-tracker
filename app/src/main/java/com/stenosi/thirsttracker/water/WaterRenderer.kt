@@ -15,7 +15,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Disegna la simulazione: uno shader a tutto schermo per l'acqua, poi gocce e bolle. */
-class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
+class WaterRenderer(private val input: SensorInput, glass: GlassScene) : GLSurfaceView.Renderer {
+    private val glassPass = GlassPass(glass)
+    private var target = 0
     var simulation: WaterSimulation? = null
         private set
     private var pendingFill = 0f
@@ -56,6 +58,7 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
         sprites = program(Shaders.SPRITE_VERTEX, Shaders.SPRITE_FRAGMENT)
         blobs = program(Shaders.BLOB_VERTEX, Shaders.BLOB_FRAGMENT)
         merge = program(Shaders.SCENE_VERTEX, Shaders.MERGE_FRAGMENT)
+        glassPass.create(::program)
         uniforms.clear()
         val names = listOf("uRes", "uTime", "uUp", "uLevel", "uFlat", "uFill", "uChord", "uSway", "uSurgeScale", "uTilt", "uRipple", "uSurge")
         for (name in names) {
@@ -99,6 +102,8 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
         surgeBuffer = floats(sim.surge.size)
         createTexture(surgeTexture, sim.surge.size, 1)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        glassPass.resize(width, height)
+
         // Il campo degli schizzi è a un terzo di risoluzione: basta e costa pochissimo.
         fieldWidth = maxOf(width / 3, 1)
         fieldHeight = maxOf(height / 3, 1)
@@ -154,6 +159,10 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
             GLES30.GL_RED, GLES30.GL_FLOAT, surgeBuffer,
         )
 
+        // Con del vetro in scena si disegna prima in una texture, da rifrangere.
+        target = glassPass.sceneTarget()
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, target)
+        GLES30.glViewport(0, 0, width, height)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glUseProgram(scene)
         GLES30.glUniform2f(uniform("uRes"), width.toFloat(), height.toFloat())
@@ -172,6 +181,7 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
 
         drawSplashes(sim)
         drawParticles(sim)
+        if (target != 0) glassPass.compose(input.tiltX, input.tiltY)
     }
 
     private fun drawSplashes(sim: WaterSimulation) {
@@ -215,7 +225,7 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
         GLES30.glDisableVertexAttribArray(1)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
 
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, target)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(merge)

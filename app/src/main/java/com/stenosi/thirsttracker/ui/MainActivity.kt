@@ -9,8 +9,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import com.stenosi.thirsttracker.sensors.TiltProvider
+import com.stenosi.thirsttracker.water.GlassScene
 import com.stenosi.thirsttracker.water.WaterView
 
 class MainActivity : ComponentActivity() {
@@ -23,12 +25,14 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         tilt = TiltProvider(this)
-        water = WaterView(this, tilt.input)
+        water = WaterView(this, tilt.input, GlassScene())
 
         val colors = darkColorScheme(primary = Color(0xFF8BE0FF), onPrimary = Color(0xFF00243A))
         setContent {
             MaterialTheme(colorScheme = colors) {
-                MainScreen(viewModel, water)
+                CompositionLocalProvider(LocalGlassScene provides water.glass) {
+                    MainScreen(viewModel, water)
+                }
             }
         }
     }

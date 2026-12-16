@@ -6,8 +6,8 @@ import android.opengl.GLSurfaceView
 import android.view.MotionEvent
 
 @SuppressLint("ViewConstructor")
-class WaterView(context: Context, input: SensorInput) : GLSurfaceView(context) {
-    private val renderer = WaterRenderer(input)
+class WaterView(context: Context, input: SensorInput, val glass: GlassScene) : GLSurfaceView(context) {
+    private val renderer = WaterRenderer(input, glass)
 
     init {
         setEGLContextClientVersion(3)
@@ -25,6 +25,8 @@ class WaterView(context: Context, input: SensorInput) : GLSurfaceView(context) {
     /** Si disegna a risoluzione ridotta: l'acqua è morbida e la GPU lavora molto meno. */
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        glass.viewWidth = w
+        glass.density = resources.displayMetrics.density
         if (w > MAX_RENDER_WIDTH) {
             holder.setFixedSize(MAX_RENDER_WIDTH, h * MAX_RENDER_WIDTH / w)
         }
