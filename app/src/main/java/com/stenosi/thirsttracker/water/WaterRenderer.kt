@@ -22,6 +22,9 @@ class WaterRenderer(private val input: SensorInput, glass: GlassScene) : GLSurfa
         private set
     private var pendingFill = 0f
     var reducedMotion = false
+    var viewMode = ViewMode.AUTO
+    var motion = true
+    var onImpact: ((Float) -> Unit)? = null
 
     private var scene = 0
     private var sprites = 0
@@ -47,10 +50,15 @@ class WaterRenderer(private val input: SensorInput, glass: GlassScene) : GLSurfa
     private lateinit var blobBuffer: FloatBuffer
     private lateinit var spriteBuffer: FloatBuffer
 
-    fun setFill(fill: Float, pour: Boolean) {
+    /** Con [snap] il livello compare subito; con [pouredMl] > 0 l'acqua si versa dall'alto. */
+    fun setFill(fill: Float, pouredMl: Int, snap: Boolean) {
         pendingFill = fill
         val sim = simulation ?: return
-        if (pour) sim.pourTo(fill) else sim.snapFill(fill)
+        when {
+            snap -> sim.snapFill(fill)
+            pouredMl > 0 -> sim.pourTo(fill, pouredMl)
+            else -> sim.setTarget(fill)
+        }
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -137,8 +145,14 @@ class WaterRenderer(private val input: SensorInput, glass: GlassScene) : GLSurfa
         time = (time + if (reducedMotion) 0f else dt) % 600f
 
         sim.reducedMotion = reducedMotion
+        sim.viewMode = viewMode
+        sim.motion = motion
         input.applyTo(sim)
         sim.advance(dt)
+        if (sim.impact > 0f) {
+            onImpact?.invoke(sim.impact)
+            sim.impact = 0f
+        }
 
         val field = sim.ripples
         rippleBuffer.clear()

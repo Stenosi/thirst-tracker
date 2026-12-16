@@ -59,7 +59,12 @@ private const val OFF_SCREEN = 10_000f
  * Al contenuto viene data la funzione per chiuderlo con la sua animazione.
  */
 @Composable
-fun Sheet(title: String, onClosed: () -> Unit, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+fun Sheet(
+    title: String,
+    onClosing: () -> Unit,
+    onClosed: () -> Unit,
+    content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var height by remember { mutableFloatStateOf(0f) }
     val offset = remember { Animatable(OFF_SCREEN) }
@@ -67,10 +72,12 @@ fun Sheet(title: String, onClosed: () -> Unit, content: @Composable ColumnScope.
     fun settle(velocity: Float, dismiss: Boolean) {
         scope.launch {
             if (dismiss) {
-                offset.animateTo(height * 1.1f, spring(1f, 500f), velocity)
+                // I comandi tornano mentre il pannello sta ancora scendendo.
+                onClosing()
+                offset.animateTo(height * 1.05f, spring(1f, 1800f, visibilityThreshold = 8f), velocity)
                 onClosed()
             } else {
-                offset.animateTo(0f, spring(0.72f, 380f), velocity)
+                offset.animateTo(0f, spring(0.85f, 1100f), velocity)
             }
         }
     }
@@ -92,7 +99,7 @@ fun Sheet(title: String, onClosed: () -> Unit, content: @Composable ColumnScope.
     LaunchedEffect(Unit) {
         snapshotFlow { height }.first { it > 0f }
         offset.snapTo(height)
-        offset.animateTo(0f, spring(0.74f, 320f))
+        offset.animateTo(0f, spring(0.85f, 1100f))
     }
 
     // Trascinando il contenuto oltre l'inizio dello scorrimento si trascina il pannello.

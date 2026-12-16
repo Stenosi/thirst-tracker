@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.stenosi.thirsttracker.data.DrinkRepository
 import com.stenosi.thirsttracker.data.Updater
+import com.stenosi.thirsttracker.domain.AppPreferences
+import com.stenosi.thirsttracker.system.Reminders
 import com.stenosi.thirsttracker.domain.Tracker
 import java.io.File
 import java.util.Calendar
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -29,7 +32,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun undo() = update { it.undo() }
-    fun settings(goal: Int, glassMl: Int) = update { it.withSettings(goal, glassMl) }
+    val preferences =
+        repository.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun goalGlasses(value: Int) = update { it.withSettings(goal = value) }
+    fun goalMillilitres(value: Int) = update { it.withSettings(targetMl = value) }
+    fun goalInMillilitres(value: Boolean) = update { it.withSettings(goalInMl = value) }
+    fun glassSize(value: Int) = update { it.withSettings(glassMl = value) }
+
+    fun configure(change: (AppPreferences) -> AppPreferences) {
+        viewModelScope.launch {
+            repository.configure(change)
+            Reminders.schedule(getApplication(), repository.preferences.first().reminderHours)
+        }
+    }
 
     private val updater = Updater(application)
     private val updateState = MutableStateFlow(UpdateStatus(updater.installedVersion()))

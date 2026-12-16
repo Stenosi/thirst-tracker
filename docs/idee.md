@@ -27,3 +27,13 @@ Da decidere: aggiungere in futuro un'opzione "mescola" che fa un colore unico.
 - In piedi: vista di lato con la superficie di scorcio. Sul tavolo: vista dall'alto. Già presente, da affinare.
 - Vibrazione quando l'acqua sbatte, suono dello sgocciolio.
 - Gocce e condensa diverse per bevande fredde; vapore per quelle calde.
+
+## Bottiglie e bicchiere illustrati (richiesta del 2026-12-16)
+- Render o disegni (3D fissi, 3D che ruotano, oppure 2D: da decidere) nello stile dell'app per bottiglie da 2 L, 1,5 L, 1 L, 500 ml, 330 ml e per il bicchiere.
+- Quando si sceglie con lo slider quanta bottiglia si è bevuta, la bottiglia disegnata si riempie di conseguenza.
+
+## Ancora da fare tra quelle segnate
+- Suono dello sgocciolio.
+- Temi di colore.
+- Storico con grafici mensili (ora c'è il calendario).
+

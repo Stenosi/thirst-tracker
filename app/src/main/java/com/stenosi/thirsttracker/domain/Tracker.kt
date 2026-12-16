@@ -15,8 +15,11 @@ data class Tracker(
     val goal: Int = 8,
     val glassMl: Int = 250,
     val days: Map<Long, Day> = emptyMap(),
+    /** L'obiettivo si fissa in bicchieri ([goal]) oppure in millilitri ([targetMl]). */
+    val goalInMl: Boolean = false,
+    val targetMl: Int = 2000,
 ) {
-    val goalMl get() = goal * glassMl
+    val goalMl get() = if (goalInMl) targetMl else goal * glassMl
     val todayMl get() = days[today]?.totalMl ?: 0
     val reached get() = todayMl >= goalMl
 
@@ -34,8 +37,18 @@ data class Tracker(
     }
 
     /** Il nuovo obiettivo vale da oggi: i giorni passati restano com'erano. */
-    fun withSettings(goal: Int, glassMl: Int): Tracker {
-        val next = copy(goal = goal.coerceIn(1, 30), glassMl = glassMl.coerceIn(50, 1000))
+    fun withSettings(
+        goal: Int = this.goal,
+        glassMl: Int = this.glassMl,
+        goalInMl: Boolean = this.goalInMl,
+        targetMl: Int = this.targetMl,
+    ): Tracker {
+        val next = copy(
+            goal = goal.coerceIn(1, 30),
+            glassMl = glassMl.coerceIn(50, 1000),
+            goalInMl = goalInMl,
+            targetMl = targetMl.coerceIn(100, 8000),
+        )
         val current = days[today] ?: return next
         return next.copy(days = days + (today to current.copy(goalMl = next.goalMl)))
     }

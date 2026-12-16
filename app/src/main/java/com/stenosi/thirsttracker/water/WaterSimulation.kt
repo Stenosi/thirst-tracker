@@ -68,9 +68,17 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
     val sMax get() = solver.sMax
 
     var reducedMotion = false
+    var viewMode = ViewMode.AUTO
 
-    private var pourLeft = 0f
-    private var pourClock = 0f
+    /** Accelerometro e giroscopio: se spenti l'acqua resta in posa. */
+    var motion = true
+
+    /** Forza dell'ultima ondata contro una parete, per la vibrazione; chi la legge la azzera. */
+    var impact = 0f
+
+    private var dropsLeft = 0
+    private var dropRate = 0f
+    private var dropClock = 0f
     private var dropVolume = 0f
     private var accumulator = 0f
 
@@ -98,32 +106,42 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         fillVelocity = 0f
         drainSpeed = 0f
         splashes.clear()
-        pourLeft = 0f
+        dropsLeft = 0
         solveLevel()
         if (value > 0f) repeat(14) { spawnGlassDrop() }
     }
 
-    /** Se c'è più acqua la si versa dall'alto, e il livello sale man mano che arriva. */
-    fun pourTo(value: Float) {
-        if (value > targetFill) {
-            targetFill = value
-            var flying = 0f
-            for (i in 0 until particles.capacity) {
-                if (particles.type[i] == Particles.POUR) flying += particles.volume[i]
-            }
-            pourLeft = POUR_SECONDS
-            pourClock = 0f
-            dropVolume = (value - landed - flying).coerceAtLeast(0f) / POUR_DROPS
-        } else if (value < targetFill) {
-            targetFill = value
-            landed = min(landed, value)
-            pourLeft = 0f
-            for (i in 0 until particles.capacity) {
-                if (particles.type[i] == Particles.POUR) particles.volume[i] = 0f
-                if (value <= 0f) particles.type[i] = Particles.NONE
-            }
-            if (value <= 0f) splashes.clear()
+    /**
+     * Si è bevuto: [ml] millilitri cadono dall'alto, più gocce per quantità più grandi,
+     * e il livello sale verso [value] man mano che arrivano.
+     */
+    fun pourTo(value: Float, ml: Int = 250) {
+        setTarget(value)
+        var flying = 0f
+        for (i in 0 until particles.capacity) {
+            if (particles.type[i] == Particles.POUR) flying += particles.volume[i]
         }
+        val drops = dropsFor(ml)
+        dropsLeft = drops
+        dropRate = drops / ((0.3f + sqrt(ml.toFloat()) / 30f).coerceIn(0.35f, 1.9f) / STEP)
+        dropClock = 1f
+        dropVolume = (targetFill - landed - flying).coerceAtLeast(0f) / drops
+    }
+
+    /** Cambia il livello senza versare (annulla, nuovo obiettivo, nuovo giorno). */
+    fun setTarget(value: Float) {
+        if (value >= targetFill) {
+            targetFill = value
+            return
+        }
+        targetFill = value
+        landed = min(landed, value)
+        dropsLeft = 0
+        for (i in 0 until particles.capacity) {
+            if (particles.type[i] == Particles.POUR) particles.volume[i] = 0f
+            if (value <= 0f) particles.type[i] = Particles.NONE
+        }
+        if (value <= 0f) splashes.clear()
     }
 
     fun celebrate() {
@@ -163,9 +181,18 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
     }
 
     private fun step() {
+        // Con i sensori spenti il telefono "è" in piedi; la vista fissa ignora come è tenuto.
+        if (!motion) {
+            gx = 0f; gy = 9.81f; gz = 0f
+            ax = 0f; ay = 0f; az = 0f
+            spin = 0f
+        }
+        if (viewMode == ViewMode.UPRIGHT) gz = 0f
+
         val planar = hypot(gx, gy) / 9.81f
         val norm = sqrt(gx * gx + gy * gy + gz * gz).coerceAtLeast(0.01f)
-        flatness += (abs(gz) / norm - flatness) * 0.12f
+        val tilted = if (viewMode == ViewMode.FLAT) 1f else abs(gz) / norm
+        flatness += (tilted - flatness) * 0.12f
 
         // In piano la proiezione della gravità è rumore: si tiene l'ultimo angolo valido.
         val authority = smooth(0.12f, 0.38f, planar)
@@ -203,7 +230,7 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
             ripples.disturb(random.nextFloat(), random.nextFloat(), -0.009f, 2)
         }
 
-        if (pourLeft <= 0f && particles.count(Particles.POUR) == 0) landed = targetFill
+        if (dropsLeft <= 0 && particles.count(Particles.POUR) == 0) landed = targetFill
         if (landed < fill - 0.0005f && fillVelocity <= 0.001f) {
             // Si svuota come una bottiglia: prende velocità e va fino in fondo, senza rallentare.
             drainSpeed = min(drainSpeed + DRAIN_ACCELERATION * STEP, DRAIN_SPEED)
@@ -250,6 +277,7 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
                 val speed = min(abs(surge.flow) * 2.2f, 1.6f)
                 burst(wall, 0.5f + speed, inward * (0.1f + speed * 0.3f), (10 + speed * 24).toInt())
                 splashCooldown = 0.2f
+                impact = max(impact, speed)
             } else if (shake > 6f) {
                 val power = min(shake - 6f, 14f)
                 burst(
@@ -307,24 +335,25 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
     }
 
     private fun pourStep() {
-        if (pourLeft <= 0f) return
-        pourLeft -= STEP
-        pourClock += STEP
-        if (pourClock < 0.03f) return
-        pourClock = 0f
+        if (dropsLeft <= 0) return
+        dropClock += dropRate
         val top = 0.5f * abs(upX) + height / 2f * abs(upY) + 0.03f
-        repeat(2) {
+        // I versamenti grandi fanno un getto più largo.
+        val spread = 0.025f + dropRate * 0.012f
+        while (dropClock >= 1f && dropsLeft > 0) {
+            dropClock -= 1f
+            dropsLeft--
             val r = 0.009f + random.nextFloat() * 0.012f
             val flat = flatness > 0.7f
-            val s = jitter(0.035f)
+            val s = jitter(spread)
             // Sul tavolo le gocce arrivano dall'alto, cioè verso lo schermo.
-            val x = if (flat) jitter(0.2f) else (upY * s + upX * top).coerceIn(-0.48f, 0.48f)
+            val x = if (flat) jitter(0.3f) else (upY * s + upX * top).coerceIn(-0.48f, 0.48f)
             val y = if (flat) {
-                jitter(0.35f)
+                jitter(0.5f)
             } else {
                 (-upX * s + upY * top).coerceIn(-height / 2f + 0.02f, height / 2f - 0.02f)
             }
-            val speed = if (flat) 0f else 1.4f + jitter(0.25f)
+            val speed = if (flat) 0f else 1.4f + jitter(0.3f)
             if (!particles.spawn(Particles.POUR, x, y, -upX * speed, -upY * speed, r, dropVolume)) {
                 landed = min(landed + dropVolume, targetFill)
             }
@@ -480,8 +509,9 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         private const val DRAIN_SPEED = 0.55f
         private const val DRAIN_ACCELERATION = 1.6f
         private const val SPLASH_GRAVITY = 3.4f
-        private const val POUR_SECONDS = 0.7f
-        private const val POUR_DROPS = 44f
+
+        /** Quante gocce per una bevuta: anche un sorso ne ha qualcuna. */
+        fun dropsFor(ml: Int): Int = (6 + ml / 7).coerceIn(7, 220)
 
         /** Parte di schermo da riempire: niente a zero, tutto lo schermo all'obiettivo. */
         fun fillFor(ml: Int, goalMl: Int): Float {

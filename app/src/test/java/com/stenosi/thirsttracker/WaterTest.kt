@@ -5,6 +5,7 @@ import com.stenosi.thirsttracker.domain.Drink
 import com.stenosi.thirsttracker.domain.Tracker
 import com.stenosi.thirsttracker.water.LevelSolver
 import com.stenosi.thirsttracker.water.Particles
+import com.stenosi.thirsttracker.water.ViewMode
 import com.stenosi.thirsttracker.water.WaterSimulation
 import kotlin.math.PI
 import kotlin.math.abs
@@ -163,5 +164,42 @@ class WaterTest {
         assertTrue(frames < 100)
         // Il pelo dell'acqua è uscito dal bordo in basso prima di sparire.
         assertTrue(sim.level < -1.1f - 0.2f)
+    }
+
+    @Test
+    fun biggerDrinksDropMoreWater() {
+        assertEquals(7, WaterSimulation.dropsFor(1))
+        assertTrue(WaterSimulation.dropsFor(16) < WaterSimulation.dropsFor(250))
+        assertTrue(WaterSimulation.dropsFor(2000) > 4 * WaterSimulation.dropsFor(250))
+        val sim = WaterSimulation(2.2f, Random(11))
+        sim.snapFill(0.3f)
+        sim.pourTo(1f, 2000)
+        repeat(900) { sim.advance(WaterSimulation.STEP) }
+        assertEquals(1f, sim.fill, 0.005f)
+    }
+
+    @Test
+    fun goalCanBeSetInMillilitres() {
+        val tracker = Tracker(today = 10).withSettings(goalInMl = true, targetMl = 1500)
+        assertEquals(1500, tracker.goalMl)
+        assertTrue(tracker.add(1500, 0).reached)
+        assertEquals(2000, tracker.withSettings(goalInMl = false).goalMl)
+    }
+
+    @Test
+    fun fixedViewsIgnoreHowThePhoneIsHeld() {
+        val sim = WaterSimulation(2.2f, Random(12))
+        sim.viewMode = ViewMode.UPRIGHT
+        sim.setGravity(0f, 0.2f, 9.8f)
+        repeat(300) { sim.advance(WaterSimulation.STEP) }
+        assertTrue(sim.flatness < 0.01f)
+        sim.viewMode = ViewMode.FLAT
+        repeat(300) { sim.advance(WaterSimulation.STEP) }
+        assertTrue(sim.flatness > 0.99f)
+        sim.viewMode = ViewMode.AUTO
+        sim.motion = false
+        sim.setGravity(9.8f, 0f, 0f)
+        repeat(300) { sim.advance(WaterSimulation.STEP) }
+        assertEquals(1f, sim.upY, 0.01f)
     }
 }

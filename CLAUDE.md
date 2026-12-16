@@ -6,6 +6,14 @@ Priorità: resa semi 3D dei liquidi e prestazioni, poi il tracker.
 - Specifica: `docs/progetto-app-acqua.md` · Idee future: `docs/idee.md`
 - Con l'utente si parla in italiano.
 
+## README e rilasci
+- `README.md` è la vetrina pubblica dell'app (in italiano, per chi la usa). **Ogni modifica che finisce in una release va riportata nel README**: nella sezione "Novità" sempre, e in "Cosa fa", "Installazione", "Privacy" o nelle immagini (`docs/screenshots/`) quando cambiano. Anche le modifiche piccole.
+
+## Regole dell'interfaccia
+- Gli slider scattano sempre sugli step (`steps`, con il valore già arrotondato): mai un cursore che si ferma a metà.
+- Le opzioni si salvano appena cambiano: niente tasto "Salva".
+- I + e − tenuti premuti ripetono, a una velocità che permette di fermarsi sul numero voluto.
+
 ## Comandi
 ```bash
 ./gradlew testReleaseUnitTest assembleRelease

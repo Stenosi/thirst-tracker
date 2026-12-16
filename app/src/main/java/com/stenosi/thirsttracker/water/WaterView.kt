@@ -3,6 +3,7 @@ package com.stenosi.thirsttracker.water
 import android.annotation.SuppressLint
 import android.content.Context
 import android.opengl.GLSurfaceView
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 
 @SuppressLint("ViewConstructor")
@@ -16,7 +17,22 @@ class WaterView(context: Context, input: SensorInput, val glass: GlassScene) : G
         renderMode = RENDERMODE_CONTINUOUSLY
     }
 
-    fun setFill(fill: Float, pour: Boolean) = queueEvent { renderer.setFill(fill, pour) }
+    /** La vibrazione quando un'ondata sbatte. */
+    var haptics = true
+
+    init {
+        renderer.onImpact = {
+            post { if (haptics) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        }
+    }
+
+    fun setFill(fill: Float, pouredMl: Int = 0, snap: Boolean = false) =
+        queueEvent { renderer.setFill(fill, pouredMl, snap) }
+
+    fun setBehaviour(mode: ViewMode, motion: Boolean) = queueEvent {
+        renderer.viewMode = mode
+        renderer.motion = motion
+    }
 
     fun setReducedMotion(reduced: Boolean) = queueEvent { renderer.reducedMotion = reduced }
 

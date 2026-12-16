@@ -8,13 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,10 +31,8 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import com.stenosi.thirsttracker.water.GlassPane
 import com.stenosi.thirsttracker.water.GlassScene
@@ -156,20 +149,4 @@ fun FillButton(
             .clickable(source, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
-}
-
-@Composable
-fun Stepper(value: String, onLess: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        RoundSymbol("−", onLess)
-        Text(value, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Light)
-        RoundSymbol("+", onMore)
-    }
-}
-
-@Composable
-private fun RoundSymbol(symbol: String, onClick: () -> Unit) {
-    FillButton(onClick, Modifier.size(48.dp), CircleShape) {
-        Text(symbol, color = Color.White, fontSize = 24.sp)
-    }
 }
