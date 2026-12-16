@@ -26,5 +26,10 @@ Serve JDK 17+ e Android SDK 36.
 - Nei comandi di ricerca mettere i pattern tra virgolette: `--include="*.kt"`.
 
 ## Rilasci
-Ogni push su `main` o `claude/**` che tocca l'app fa partire `.github/workflows/release.yml`, che pubblica una GitHub Release con l'APK firmato (versione `0.1.<numero run>`).
-La chiave di firma sta nei secret del repository (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`), mai nel codice.
+Finché il repository non ha una chiave di firma nei secret, le Release si pubblicano dal PC di sviluppo (firma: keystore di debug di quel PC, quindi gli aggiornamenti si installano sopra solo se compilati lì):
+```bash
+BUILD_NUMBER=<n+1> ./gradlew testReleaseUnitTest assembleRelease
+cp app/build/outputs/apk/release/app-release.apk thirst-tracker-0.1.<n+1>.apk
+gh release create v0.1.<n+1> thirst-tracker-0.1.<n+1>.apk --target <commit> --latest --notes "..."
+```
+`<n>` è il numero dell'ultima release. La CI (`.github/workflows/release.yml`) compila e testa a ogni push; pubblica da sola solo se esistono i secret `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` (versioni da 0.1.101 in su; il passaggio alla nuova chiave richiede di disinstallare una volta l'app).
