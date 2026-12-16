@@ -3,9 +3,8 @@
 L'interesse principale è il **rendering dei liquidi**: il tracker viene dopo.
 
 ## Quantità libere
-- Registrare bottiglie parziali: "ho bevuto metà di una bottiglia da 1,5 L" = 750 ml.
-- Contenitori preimpostati (bicchiere, tazza, lattina 330 ml, bottiglia 0,5 L e 1,5 L) con scelta della frazione (¼, ½, ¾, intera).
-- Il registro passa da "numero di bicchieri" a una lista di voci `(liquido, ml, ora)`. Servirà Room, anche per lo storico.
+- Fatto in 0.1.2: bottiglie parziali in percentuale, storico di ogni bevuta `(ml, ora)` e streak.
+- Da fare: aggiungere il liquido a ogni voce dello storico. Se diventa pesante, passare a Room.
 
 ## Altri liquidi, ognuno con la sua resa
 | Liquido | Aspetto |

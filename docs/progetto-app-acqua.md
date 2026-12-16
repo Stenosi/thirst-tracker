@@ -122,4 +122,5 @@ app/
 - **Grafica:** OpenGL ES 3.0 con shader, al posto di Canvas + AGSL. Stesso effetto su Android 7+ (non solo 13+), un solo percorso di codice e riutilizzabile nel live wallpaper.
 - **Versioni:** `minSdk 24`, `targetSdk 36` (telefono di riferimento: Android 16).
 - **Contenitore:** tutto lo schermo.
+- **Rete:** l'app resta offline; va in rete solo quando si tocca "Cerca aggiornamenti" (GitHub Releases).
 - Le idee nuove (altri liquidi, bottiglie parziali) sono in [idee.md](idee.md).

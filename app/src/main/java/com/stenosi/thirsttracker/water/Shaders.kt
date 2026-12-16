@@ -18,7 +18,8 @@ uniform float uLevel;
 uniform float uFlat;
 uniform float uFill;
 uniform vec2 uChord;
-uniform vec2 uSlosh;
+uniform float uSway;
+uniform sampler2D uSurge;
 uniform vec2 uTilt;
 uniform sampler2D uRipple;
 
@@ -27,6 +28,8 @@ out vec4 outColor;
 const float PI = 3.14159265;
 
 float ripple(vec2 uv) { return texture(uRipple, clamp(uv, 0.0, 1.0)).r; }
+
+float surge(float u) { return texture(uSurge, vec2(clamp(u, 0.0, 1.0), 0.5)).r; }
 
 vec2 rippleSlope(vec2 uv) {
     vec2 e = vec2(1.0 / 64.0, 1.0 / 128.0);
@@ -91,15 +94,17 @@ vec3 bodyColor(vec2 p, float depth, float s, vec2 slope) {
     c = mix(c, deep, smoothstep(0.15, 1.6, depth));
 
     // Rifrazione: ciò che sta dietro appare spostato dalle onde.
-    vec2 bent = p + slope * 1.6 + vec2(sin(p.y * 9.0 + uTime * 1.3), cos(p.x * 11.0 + uTime)) * 0.004;
+    vec2 bent = p - vec2(uUp.y, -uUp.x) * uSway + slope * 1.6 + vec2(sin(p.y * 9.0 + uTime * 1.3), cos(p.x * 11.0 + uTime)) * 0.004;
     c += vec3(0.02, 0.07, 0.09) * exp(-pow((bent.x + 0.36) * 15.0, 2.0));
     c += vec3(0.01, 0.05, 0.07) * exp(-pow((bent.x - 0.41) * 30.0, 2.0));
 
-    float light = caustic(bent * 11.0, uTime * 0.75);
+    vec2 warped = bent + 0.07 * vec2(sin(bent.y * 4.3 + sin(bent.x * 2.9) * 2.0 + uTime * 0.21),
+                                     sin(bent.x * 3.7 + bent.y * 2.3 - uTime * 0.17));
+    float light = caustic(warped * 11.0, uTime * 0.75);
     c += vec3(0.30, 0.62, 0.68) * light * exp(-depth * 2.4) * 0.55;
 
     // Lame di luce che scendono dal pelo dell'acqua.
-    float rays = sin((s + slope.x * 2.0) * 21.0 + uTime * 0.7) * sin((s - depth * 0.18) * 33.0 - uTime * 0.45);
+    float rays = sin((s - uSway + slope.x * 2.0) * 21.0 + uTime * 0.7) * sin((s - depth * 0.18) * 33.0 - uTime * 0.45);
     c += vec3(0.10, 0.30, 0.38) * max(rays, 0.0) * exp(-depth * 3.0) * 0.6;
     return c;
 }
@@ -153,7 +158,8 @@ void main() {
     float d = dot(p, uUp);
     float u = clamp((s - uChord.x) / (uChord.y - uChord.x), 0.0, 1.0);
 
-    float slosh = uSlosh.x * sin(PI * (u - 0.5)) + uSlosh.y * cos(2.0 * PI * u);
+    float slosh = surge(u);
+    float wet = smoothstep(0.0, 0.03, uFill);
     float idle = sin(s * 14.0 + uTime * 1.9) * 0.0022 + sin(s * 23.0 - uTime * 2.6) * 0.0014;
 
     // Spessore apparente della superficie: cresce inclinando il telefono all'indietro,
@@ -162,13 +168,13 @@ void main() {
     float halfBand = 0.024 + 0.085 * smoothstep(0.0, 0.7, uFlat) + flatView * flatView * 2.6;
 
     float front = uLevel - halfBand + slosh + idle + ripple(vec2(u, 0.06));
-    float back = uLevel + halfBand + slosh * 0.72 - idle * 0.8 + ripple(vec2(u, 0.94));
+    float back = uLevel + halfBand + surge(mix(u, 0.5, 0.12)) * 0.8 - idle * 0.8 + ripple(vec2(u, 0.94));
 
     vec3 color = airColor(p);
     // Alone di luce sopra l'acqua.
-    color += vec3(0.02, 0.10, 0.14) * exp(-max(d - back, 0.0) * 22.0);
+    color += vec3(0.02, 0.10, 0.14) * exp(-max(d - back, 0.0) * 22.0) * wet;
 
-    float inSurface = smoothstep(-px, px, back - d);
+    float inSurface = smoothstep(-px, px, back - d) * wet;
     if (inSurface > 0.0) {
         float v = clamp((d - front) / max(back - front, 0.001), 0.0, 1.0);
         vec2 screenUv = vec2(p.x + 0.5, gl_FragCoord.y / uRes.y);
@@ -180,18 +186,26 @@ void main() {
         color = mix(color, top, inSurface);
     }
 
-    float inBody = smoothstep(-px, px, front - d);
+    float inBody = smoothstep(-px, px, front - d) * wet;
     if (inBody > 0.0) {
         float depth = max(front - d, 0.0);
         vec2 slope = rippleSlope(vec2(u, 0.06 + depth * 0.5)) * exp(-depth * 4.0);
-        vec3 water = bodyColor(p, depth, s, slope);
+        // A schermo pieno la luce arriva più in basso, così la trama resta visibile ovunque.
+        float full = smoothstep(0.93, 1.0, uFill);
+        float lit = mix(depth, max(depth - 0.4, 0.0) * 0.3, full);
+        vec3 water = bodyColor(p, lit, s, slope);
         color = mix(color, water, inBody);
     }
 
     // Menisco e linea di riflesso sul bordo anteriore.
     float edge = abs(d - front);
     float meniscus = smoothstep(5.0 * px, 0.0, edge) + 0.28 * exp(-edge * 110.0) * step(d, front);
-    color += vec3(0.60, 0.88, 0.98) * meniscus * (1.0 - flatView);
+    color += vec3(0.60, 0.88, 0.98) * meniscus * (1.0 - flatView) * wet;
+
+    // Schiuma leggera dove l'ondata è alta e ripida.
+    float crest = smoothstep(0.012, 0.05, abs(surge(u + 0.03) - surge(u - 0.03)));
+    float froth = crest * exp(-abs(d - front) * 60.0) * (0.5 + 0.5 * sin(s * 190.0 + uTime * 9.0) * sin(d * 230.0));
+    color += vec3(0.55, 0.75, 0.85) * froth * 0.5 * (1.0 - flatView) * wet;
 
     float noise = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
     color += (noise - 0.5) / 255.0;
@@ -220,18 +234,26 @@ in vec2 vLocal;
 in float vKind;
 out vec4 outColor;
 void main() {
-    float r = length(vLocal);
+    vec2 q = vLocal;
+    // In volo la goccia ha la testa tonda e la coda affilata.
+    if (vKind > 3.5) q.x /= mix(0.12, 1.0, smoothstep(-1.0, 0.45, q.y));
+    float r = length(q);
     float aa = fwidth(r);
     float mask = 1.0 - smoothstep(1.0 - aa, 1.0, r);
     if (mask <= 0.0) discard;
-    float shine = 1.0 - smoothstep(0.08, 0.34, length(vLocal - vec2(-0.34, 0.40)));
+    float shine = 1.0 - smoothstep(0.08, 0.30, length(vLocal - vec2(-0.34, 0.40)));
     vec4 c;
-    if (vKind < 1.5) {
-        // Goccia in volo: corpo d'acqua con bordo scuro e riflesso in basso.
-        float lens = smoothstep(0.25, 0.95, dot(vLocal, vec2(0.45, -0.75)) + 0.35);
-        vec3 body = mix(vec3(0.20, 0.66, 0.88), vec3(0.02, 0.24, 0.48), smoothstep(0.45, 1.0, r));
-        body += vec3(0.35, 0.55, 0.60) * lens * (1.0 - r);
-        c = vec4(body * 0.92 + vec3(shine), 0.92);
+    if (vKind < 1.5 || vKind > 3.5) {
+        // Acqua in volo: trasparente al centro, bordo che riflette, luce raccolta sul lato opposto.
+        float rim = smoothstep(0.45, 1.0, r);
+        float caustic = smoothstep(0.1, 0.9, dot(q, vec2(0.6, -0.55))) * (1.0 - smoothstep(0.7, 0.98, r));
+        float streak = (1.0 - smoothstep(0.04, 0.16, abs(q.x + 0.42))) * (1.0 - smoothstep(0.2, 0.7, abs(q.y - 0.1)));
+        if (vKind < 1.5) streak = shine;
+        vec3 body = mix(vec3(0.22, 0.66, 0.90), vec3(0.05, 0.32, 0.58), rim);
+        float a = mix(0.45, 0.88, rim);
+        vec3 rgb = body * a + vec3(0.55, 0.85, 0.95) * caustic * 0.75 + vec3(streak * 0.9);
+        rgb += vec3(0.45, 0.70, 0.85) * smoothstep(0.82, 0.97, r) * 0.45;
+        c = vec4(rgb, a);
     } else if (vKind < 2.5) {
         // Bollicina: quasi trasparente, con il bordo luminoso.
         float ring = smoothstep(0.55, 0.95, r);

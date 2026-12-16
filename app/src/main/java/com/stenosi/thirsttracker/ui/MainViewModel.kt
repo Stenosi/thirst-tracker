@@ -4,24 +4,75 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.stenosi.thirsttracker.data.DrinkRepository
-import com.stenosi.thirsttracker.domain.DayLog
+import com.stenosi.thirsttracker.data.Updater
+import com.stenosi.thirsttracker.domain.Tracker
+import java.io.File
+import java.util.Calendar
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+data class UpdateStatus(val version: String, val message: String? = null, val busy: Boolean = false)
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DrinkRepository(application)
 
-    val log = repository.log.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val tracker = repository.tracker.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun add() = update { it.add() }
+    fun add(ml: Int) {
+        val now = Calendar.getInstance()
+        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        update { it.add(ml, minute) }
+    }
+
     fun undo() = update { it.undo() }
     fun settings(goal: Int, glassMl: Int) = update { it.withSettings(goal, glassMl) }
+
+    private val updater = Updater(application)
+    private val updateState = MutableStateFlow(UpdateStatus(updater.installedVersion()))
+    val update = updateState.asStateFlow()
+    private var downloaded: File? = null
+
+    /** Cerca, scarica e installa l'ultima versione. */
+    fun checkForUpdate() {
+        if (updateState.value.busy) return
+        viewModelScope.launch {
+            try {
+                val apk = downloaded ?: run {
+                    show("Controllo…", busy = true)
+                    val release = updater.check()
+                    if (release == null) {
+                        show("Hai già l'ultima versione")
+                        return@launch
+                    }
+                    updater.download(release) { done ->
+                        show("Scarico la ${release.version}: ${(done * 100).toInt()}%", busy = true)
+                    }.also { downloaded = it }
+                }
+                if (updater.install(apk)) {
+                    show("Conferma l'installazione")
+                } else {
+                    show("Consenti l'installazione, poi tocca di nuovo")
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                downloaded = null
+                show("Non riuscito. Controlla la connessione e riprova.")
+            }
+        }
+    }
+
+    private fun show(message: String, busy: Boolean = false) {
+        updateState.value = updateState.value.copy(message = message, busy = busy)
+    }
 
     /** Rilegge il giorno quando l'app torna in primo piano. */
     fun refresh() = update { it }
 
-    private fun update(change: (DayLog) -> DayLog) {
+    private fun update(change: (Tracker) -> Tracker) {
         viewModelScope.launch { repository.update(change) }
     }
 }

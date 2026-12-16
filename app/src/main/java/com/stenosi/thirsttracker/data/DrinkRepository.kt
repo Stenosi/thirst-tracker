@@ -5,8 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.stenosi.thirsttracker.domain.DayLog
+import com.stenosi.thirsttracker.domain.Day
+import com.stenosi.thirsttracker.domain.Drink
+import com.stenosi.thirsttracker.domain.Tracker
 import java.util.Calendar
 import java.util.TimeZone
 import kotlinx.coroutines.flow.Flow
@@ -15,30 +18,41 @@ import kotlinx.coroutines.flow.map
 private val Context.store by preferencesDataStore("drinks")
 
 class DrinkRepository(private val context: Context) {
-    private val dayKey = longPreferencesKey("day")
-    private val glassesKey = intPreferencesKey("glasses")
+    private val historyKey = stringPreferencesKey("history")
     private val goalKey = intPreferencesKey("goal")
     private val glassMlKey = intPreferencesKey("glass_ml")
 
-    val log: Flow<DayLog> = context.store.data.map { read(it) }
+    // Chiavi della 0.1.1, che salvava solo il conteggio del giorno.
+    private val oldDayKey = longPreferencesKey("day")
+    private val oldGlassesKey = intPreferencesKey("glasses")
 
-    /** Applica [change] al registro di oggi. */
-    suspend fun update(change: (DayLog) -> DayLog) {
+    val tracker: Flow<Tracker> = context.store.data.map { read(it) }
+
+    suspend fun update(change: (Tracker) -> Tracker) {
         context.store.edit { prefs ->
             val next = change(read(prefs))
-            prefs[dayKey] = next.day
-            prefs[glassesKey] = next.glasses
+            prefs[historyKey] = next.encodeHistory()
             prefs[goalKey] = next.goal
             prefs[glassMlKey] = next.glassMl
+            prefs.remove(oldDayKey)
+            prefs.remove(oldGlassesKey)
         }
     }
 
-    private fun read(prefs: Preferences) = DayLog(
-        day = prefs[dayKey] ?: today(),
-        glasses = prefs[glassesKey] ?: 0,
-        goal = prefs[goalKey] ?: 8,
-        glassMl = prefs[glassMlKey] ?: 250,
-    ).on(today())
+    private fun read(prefs: Preferences): Tracker {
+        val goal = prefs[goalKey] ?: 8
+        val glassMl = prefs[glassMlKey] ?: 250
+        val history = prefs[historyKey]?.let { Tracker.decodeHistory(it) } ?: run {
+            val day = prefs[oldDayKey]
+            val glasses = prefs[oldGlassesKey] ?: 0
+            if (day == null || glasses <= 0) {
+                emptyMap()
+            } else {
+                mapOf(day to Day(day, goal * glassMl, List(glasses) { Drink(glassMl, 0) }))
+            }
+        }
+        return Tracker(today(), goal, glassMl, history)
+    }
 
     private fun today(): Long {
         val now = Calendar.getInstance()

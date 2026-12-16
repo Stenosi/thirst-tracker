@@ -18,12 +18,14 @@ import kotlin.math.sqrt
 class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
     var simulation: WaterSimulation? = null
         private set
-    private var pendingFill = WaterSimulation.MIN_FILL
+    private var pendingFill = 0f
     var reducedMotion = false
 
     private var scene = 0
     private var sprites = 0
     private var texture = 0
+    private var surgeTexture = 0
+    private lateinit var surgeBuffer: FloatBuffer
     private var vbo = 0
     private var width = 1
     private var height = 1
@@ -35,16 +37,17 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
     private var spriteData = FloatArray(0)
     private lateinit var spriteBuffer: FloatBuffer
 
-    fun setFill(fill: Float) {
+    fun setFill(fill: Float, pour: Boolean) {
         pendingFill = fill
-        simulation?.targetFill = fill
+        val sim = simulation ?: return
+        if (pour) sim.pourTo(fill) else sim.snapFill(fill)
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         scene = program(Shaders.SCENE_VERTEX, Shaders.SCENE_FRAGMENT)
         sprites = program(Shaders.SPRITE_VERTEX, Shaders.SPRITE_FRAGMENT)
         uniforms.clear()
-        val names = listOf("uRes", "uTime", "uUp", "uLevel", "uFlat", "uFill", "uChord", "uSlosh", "uTilt", "uRipple")
+        val names = listOf("uRes", "uTime", "uUp", "uLevel", "uFlat", "uFill", "uChord", "uSway", "uTilt", "uRipple", "uSurge")
         for (name in names) {
             uniforms[name] = GLES30.glGetUniformLocation(scene, name)
         }
@@ -53,6 +56,8 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0)
         texture = ids[0]
+        GLES30.glGenTextures(1, ids, 0)
+        surgeTexture = ids[0]
         GLES30.glGenBuffers(1, ids, 0)
         vbo = ids[0]
         lastFrame = 0L
@@ -73,15 +78,9 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
 
         val field = sim.ripples
         rippleBuffer = floats(field.cols * field.rows)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R16F, field.cols, field.rows, 0,
-            GLES30.GL_RED, GLES30.GL_FLOAT, null,
-        )
+        createTexture(texture, field.cols, field.rows)
+        surgeBuffer = floats(sim.surge.size)
+        createTexture(surgeTexture, sim.surge.size, 1)
         // Fino a due quadrilateri per particella (la scia delle gocce veloci).
         spriteData = FloatArray(sim.particles.capacity * 2 * 6 * FLOATS_PER_VERTEX)
         spriteBuffer = floats(spriteData.size)
@@ -108,6 +107,15 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
             GLES30.GL_RED, GLES30.GL_FLOAT, rippleBuffer,
         )
 
+        surgeBuffer.clear()
+        surgeBuffer.put(sim.surge.heights).flip()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, surgeTexture)
+        GLES30.glTexSubImage2D(
+            GLES30.GL_TEXTURE_2D, 0, 0, 0, sim.surge.size, 1,
+            GLES30.GL_RED, GLES30.GL_FLOAT, surgeBuffer,
+        )
+
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glUseProgram(scene)
         GLES30.glUniform2f(uniform("uRes"), width.toFloat(), height.toFloat())
@@ -117,9 +125,10 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uniform("uFlat"), sim.flatness)
         GLES30.glUniform1f(uniform("uFill"), sim.fill)
         GLES30.glUniform2f(uniform("uChord"), sim.sMin, sim.sMax)
-        GLES30.glUniform2f(uniform("uSlosh"), sim.slosh1, sim.slosh2)
+        GLES30.glUniform1f(uniform("uSway"), sim.sway)
         GLES30.glUniform2f(uniform("uTilt"), input.tiltX, input.tiltY)
         GLES30.glUniform1i(uniform("uRipple"), 0)
+        GLES30.glUniform1i(uniform("uSurge"), 1)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
 
         drawParticles(sim)
@@ -151,24 +160,28 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
             val kind = p.type[i]
             if (kind == Particles.NONE) continue
             var r = p.radius[i]
-            if (kind != Particles.DROP) r *= visibility
+            val flying = kind == Particles.DROP || kind == Particles.POUR
+            if (!flying) r *= visibility
+            // Sul tavolo la goccia versata si rimpicciolisce mentre scende.
+            if (kind == Particles.POUR && sim.flatness > 0.7f) r *= 2.2f - p.age[i] * 4f
             if (r < 0.001f) continue
             val speed = hypot(p.vx[i], p.vy[i])
-            if (kind == Particles.DROP && speed > 0.15f) {
+            if (flying && speed > 0.15f) {
                 val dx = p.vx[i] / speed
                 val dy = p.vy[i] / speed
-                val stretch = 1f + min(speed * 0.35f, 1.1f)
-                quad(p.x[i], p.y[i], dx, dy, r / sqrt(stretch), r * stretch, kind.toFloat())
+                val stretch = 1f + min(speed * 0.55f, 1.6f)
+                quad(p.x[i], p.y[i], dx, dy, r * 1.05f / sqrt(sqrt(stretch)), r * stretch, TEARDROP)
                 // Gocciolina satellite in scia.
-                if (speed > 0.9f) {
-                    quad(p.x[i] - dx * r * 3.2f, p.y[i] - dy * r * 3.2f, dx, dy, r * 0.4f, r * 0.4f, kind.toFloat())
+                if (speed > 0.9f && i % 3 == 0) {
+                    val back = r * (stretch + 1.6f)
+                    quad(p.x[i] - dx * back, p.y[i] - dy * back, dx, dy, r * 0.35f, r * 0.4f, ROUND)
                 }
             } else if (kind == Particles.GLASS) {
                 val wobble = 1f + 0.08f * sin(i * 1.7f)
                 val a = 0.12f * cos(i * 2.9f)
                 quad(p.x[i], p.y[i], sim.upX + a, sim.upY, r, r * wobble, kind.toFloat())
             } else {
-                quad(p.x[i], p.y[i], sim.upX, sim.upY, r, r, kind.toFloat())
+                quad(p.x[i], p.y[i], sim.upX, sim.upY, r, r, if (flying) ROUND else kind.toFloat())
             }
         }
         if (n == 0) return
@@ -193,6 +206,15 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
         GLES30.glDisableVertexAttribArray(1)
         GLES30.glDisableVertexAttribArray(2)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+    }
+
+    private fun createTexture(id: Int, w: Int, h: Int) {
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R16F, w, h, 0, GLES30.GL_RED, GLES30.GL_FLOAT, null)
     }
 
     private fun uniform(name: String) = uniforms.getValue(name)
@@ -223,5 +245,7 @@ class WaterRenderer(private val input: SensorInput) : GLSurfaceView.Renderer {
 
     private companion object {
         const val FLOATS_PER_VERTEX = 5
+        const val ROUND = 1f
+        const val TEARDROP = 4f
     }
 }

@@ -1,6 +1,8 @@
 package com.stenosi.thirsttracker
 
-import com.stenosi.thirsttracker.domain.DayLog
+import com.stenosi.thirsttracker.domain.Day
+import com.stenosi.thirsttracker.domain.Drink
+import com.stenosi.thirsttracker.domain.Tracker
 import com.stenosi.thirsttracker.water.LevelSolver
 import com.stenosi.thirsttracker.water.Particles
 import com.stenosi.thirsttracker.water.WaterSimulation
@@ -34,7 +36,7 @@ class WaterTest {
         repeat(600) { sim.advance(WaterSimulation.STEP) }
         assertEquals(1f, sim.upX, 0.01f)
         assertEquals(0f, sim.upY, 0.01f)
-        assertTrue(abs(sim.slosh1) < 0.002f)
+        assertTrue(sim.surge.peak() < 0.003f)
     }
 
     @Test
@@ -52,6 +54,7 @@ class WaterTest {
     @Test
     fun violentShakingStaysBounded() {
         val sim = WaterSimulation(2.2f, Random(3))
+        sim.snapFill(0.5f)
         val random = Random(4)
         fun wild(range: Float) = (random.nextFloat() - 0.5f) * 2f * range
         repeat(1200) {
@@ -60,25 +63,69 @@ class WaterTest {
             sim.advance(WaterSimulation.STEP)
         }
         assertTrue(sim.ripples.heights.all { it.isFinite() && abs(it) < 0.5f })
-        assertTrue(abs(sim.slosh1) <= 0.16f)
+        assertTrue(sim.surge.peak() < 0.5f)
+        assertEquals(0f, sim.surge.heights.sum(), 0.01f)
     }
 
     @Test
-    fun pouringMakesDropsAndRaisesLevel() {
+    fun levelRisesOnlyWhenDropsLand() {
         val sim = WaterSimulation(2.2f, Random(5))
-        sim.targetFill = WaterSimulation.fillFor(4, 8)
-        sim.pour()
-        repeat(20) { sim.advance(WaterSimulation.STEP) }
-        assertTrue(sim.particles.count(Particles.DROP) > 0)
+        sim.snapFill(0.3f)
+        sim.pourTo(0.6f)
+        repeat(12) { sim.advance(WaterSimulation.STEP) }
+        assertTrue(sim.particles.count(Particles.POUR) > 0)
+        assertEquals(0.3f, sim.fill, 0.01f)
         repeat(600) { sim.advance(WaterSimulation.STEP) }
-        assertEquals(WaterSimulation.fillFor(4, 8), sim.fill, 0.005f)
+        assertEquals(0.6f, sim.fill, 0.005f)
     }
 
     @Test
-    fun newDayStartsFromZeroAndKeepsSettings() {
-        val log = DayLog(day = 10).withSettings(goal = 6, glassMl = 300).add().add()
-        assertEquals(600, log.totalMl)
-        assertEquals(DayLog(day = 11, glasses = 0, goal = 6, glassMl = 300), log.on(11))
-        assertEquals(1, log.undo().glasses)
+    fun tappingNeverChangesTheVolume() {
+        val sim = WaterSimulation(2.2f, Random(6))
+        sim.snapFill(1f)
+        repeat(300) {
+            sim.poke(0f, -0.3f)
+            sim.advance(WaterSimulation.STEP)
+        }
+        assertEquals(1f, sim.fill, 0f)
+        assertEquals(0f, sim.ripples.heights.average().toFloat(), 0.0005f)
+    }
+
+    @Test
+    fun zeroMeansDryScreenAndGoalMeansFullScreen() {
+        assertEquals(0f, WaterSimulation.fillFor(0, 2000), 0f)
+        assertEquals(1f, WaterSimulation.fillFor(2000, 2000), 0f)
+        val sim = WaterSimulation(2.2f, Random(7))
+        repeat(600) { sim.advance(WaterSimulation.STEP) }
+        assertEquals(0, sim.particles.count(Particles.BUBBLE) + sim.particles.count(Particles.GLASS))
+        sim.snapFill(1f)
+        assertTrue(sim.level > 2.2f / 2f + 0.3f)
+    }
+
+    @Test
+    fun shakingPilesTheWaterAgainstOneWall() {
+        val sim = WaterSimulation(2.2f, Random(8))
+        sim.snapFill(0.5f)
+        // Il telefono accelera verso destra: l'acqua resta indietro, a sinistra.
+        sim.setLinearAcceleration(6f, 0f, 0f)
+        repeat(15) { sim.advance(WaterSimulation.STEP) }
+        assertTrue(sim.surge.at(0f) > 0.03f)
+        assertTrue(sim.surge.at(1f) < -0.03f)
+    }
+
+    @Test
+    fun historyKeepsDaysAndCountsStreaks() {
+        val full = listOf(Drink(2000, 600))
+        val past = mapOf(7L to Day(7, 2000, full), 8L to Day(8, 2000, full), 9L to Day(9, 2000, full))
+        val tracker = Tracker(today = 10, days = past)
+        assertEquals(3, tracker.streak())
+        assertEquals(4, tracker.add(2000, 500).streak())
+        assertEquals(0, tracker.copy(today = 12).streak())
+        assertEquals(3, tracker.copy(today = 12).bestStreak())
+        val bottle = tracker.add(750, 700)
+        assertEquals(750, bottle.todayMl)
+        assertEquals(0, bottle.undo().todayMl)
+        assertEquals(bottle.days, Tracker.decodeHistory(bottle.encodeHistory()))
+        assertEquals(2000, bottle.withSettings(4, 250).days.getValue(9).goalMl)
     }
 }

@@ -27,8 +27,19 @@ class RippleField(val cols: Int, val rows: Int) {
                 velocity[i] = (velocity[i] + laplacian * SPEED) * DAMPING
             }
         }
+        var meanHeight = 0f
+        var meanVelocity = 0f
         for (i in heights.indices) {
             heights[i] = (heights[i] + velocity[i]) * SETTLE
+            meanHeight += heights[i]
+            meanVelocity += velocity[i]
+        }
+        // Le increspature non aggiungono né tolgono acqua: si toglie sempre la media.
+        meanHeight /= heights.size
+        meanVelocity /= heights.size
+        for (i in heights.indices) {
+            heights[i] -= meanHeight
+            velocity[i] -= meanVelocity
             peak = max(peak, abs(heights[i]) + abs(velocity[i]))
         }
         energy = peak

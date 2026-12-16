@@ -16,12 +16,14 @@ Serve JDK 17+ e Android SDK 36.
 ## Struttura (`app/src/main/java/com/stenosi/thirsttracker`)
 - `water/` simulazione (`WaterSimulation`, `LevelSolver`, `RippleField`, `Particles`) e grafica OpenGL ES 3 (`WaterRenderer`, `Shaders`, `WaterView`)
 - `sensors/` `TiltProvider`
-- `domain/`, `data/` registro giornaliero e DataStore
+- `domain/`, `data/` storico, streak e DataStore
 - `ui/` Compose
 
 ## Regole
 - La simulazione (`water/` tranne renderer, view) non dipende da Android: si testa sulla JVM.
-- `WaterSimulation.surfaceOffset` e le formule `slosh` nello shader devono restare uguali.
+- `WaterSimulation.surfaceOffset` e la somma `surge + ripple` nello shader devono restare uguali.
+- Onde e tocchi non cambiano mai il volume (`Surge` lo conserva, `RippleField` toglie la media): il livello dipende solo da quanto si è bevuto.
+- A zero lo schermo è asciutto, all'obiettivo è tutto pieno (`WaterSimulation.fillFor`).
 - Lavoro per frame senza allocazioni inutili; la superficie OpenGL è limitata a 900 px di larghezza.
 - Nei comandi di ricerca mettere i pattern tra virgolette: `--include="*.kt"`.
 

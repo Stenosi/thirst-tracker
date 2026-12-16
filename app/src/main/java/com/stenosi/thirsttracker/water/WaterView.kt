@@ -16,11 +16,9 @@ class WaterView(context: Context, input: SensorInput) : GLSurfaceView(context) {
         renderMode = RENDERMODE_CONTINUOUSLY
     }
 
-    fun setFill(fill: Float) = queueEvent { renderer.setFill(fill) }
+    fun setFill(fill: Float, pour: Boolean) = queueEvent { renderer.setFill(fill, pour) }
 
     fun setReducedMotion(reduced: Boolean) = queueEvent { renderer.reducedMotion = reduced }
-
-    fun pour() = queueEvent { renderer.simulation?.pour() }
 
     fun celebrate() = queueEvent { renderer.simulation?.celebrate() }
 
