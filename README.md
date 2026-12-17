@@ -14,6 +14,7 @@ Ogni bicchiere che registri cade dall'alto e alza il livello. Inclina il telefon
   <img src="docs/screenshots/inclinato.jpg" width="24%" alt="L'acqua resta in piano quando inclini il telefono">
   <img src="docs/screenshots/sul-tavolo.jpg" width="24%" alt="Vista dall'alto con il telefono sul tavolo">
   <img src="docs/screenshots/aggiungi.jpg" width="24%" alt="Aggiungere una bottiglia">
+  <img src="docs/screenshots/widget.jpg" width="24%" alt="Il widget con le bottiglie">
 </p>
 
 ## Cosa fa
@@ -25,7 +26,8 @@ Ogni bicchiere che registri cade dall'alto e alza il livello. Inclina il telefon
 - Schermo asciutto a zero, completamente pieno all'obiettivo.
 
 **Il diario**
-- Aggiungi un bicchiere con un tocco, oppure una bottiglia da 330 ml a 2 L: un quarto, metà, tre quarti o tutta.
+- Aggiungi un bicchiere con un tocco, oppure una bottiglia da 500 ml, 1, 1,5 o 2 L: un quarto, metà, tre quarti o tutta.
+- Bicchiere e bottiglie in 3D, in proporzione tra loro: il bicchiere sul bottone si svuota mentre l'acqua cade (si possono spegnere nelle Opzioni).
 - Più bevi, più gocce cadono.
 - Obiettivo in bicchieri o in millilitri.
 - Streak dei giorni di fila, record, calendario del mese e storico giorno per giorno.
@@ -33,7 +35,7 @@ Ogni bicchiere che registri cade dall'alto e alza il livello. Inclina il telefon
 
 **Intorno all'app**
 - Promemoria ogni 1, 2 o 3 ore, solo di giorno e solo finché manca qualcosa.
-- Widget per la schermata Home con il tasto per aggiungere un bicchiere.
+- Widget per la schermata Home che mostra quanto hai bevuto in bicchieri e bottiglie veri, scelti in base alla grandezza del widget. Toccandolo si apre l'app.
 - L'acqua di oggi come sfondo animato del telefono: si muove solo quando la vedi.
 - Interfaccia in "liquid glass": bottoni e pannelli di vetro che deformano l'acqua dietro.
 - Dopo qualche secondo i comandi sfumano e resta solo l'acqua.
@@ -55,6 +57,12 @@ Serve un telefono con **Android 7 o successivo**.
 Nessun account, nessuna pubblicità, nessun tracciamento. Quello che registri resta sul telefono (ed entra nel backup di Android, se lo usi). L'app si collega a Internet solo quando tocchi "Cerca aggiornamenti", e solo a GitHub.
 
 ## Novità
+
+### 0.1.7
+- Recipienti 3D: bicchiere sul bottone che si svuota, quattro bottiglie nel pannello (via la 330 ml), opzione per spegnerli.
+- Widget nuovo: mostra l'acqua bevuta nei recipienti e apre l'app.
+- Col telefono in risparmio energetico l'app entra in fluidità Risparmio; puoi cambiarla per quella volta.
+- Lo storico ricorda con quale recipiente hai bevuto.
 
 ### 0.1.6
 - Nuova opzione "Fluidità": Risparmio, Bilanciata (predefinita) o Massima.
@@ -86,7 +94,7 @@ Nessun account, nessuna pubblicità, nessun tracciamento. Quello che registri re
 - Prima versione.
 
 ## In arrivo
-Altri liquidi (tè, caffè con la crema, cola, frizzante), ognuno con il suo aspetto, e le bottiglie disegnate che si riempiono. Vedi le [idee](docs/idee.md).
+Altri liquidi (tè, caffè con la crema, cola, frizzante), ognuno con il suo aspetto, e altri recipienti. Vedi le [idee](docs/idee.md).
 
 ## Per chi sviluppa
 Kotlin, Jetpack Compose e OpenGL ES 3, senza librerie grafiche esterne.

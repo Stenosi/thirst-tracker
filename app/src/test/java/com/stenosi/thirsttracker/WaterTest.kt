@@ -1,5 +1,8 @@
 package com.stenosi.thirsttracker
 
+import com.stenosi.thirsttracker.domain.AppPreferences
+import com.stenosi.thirsttracker.domain.Container
+import com.stenosi.thirsttracker.domain.ContainerPlanner
 import com.stenosi.thirsttracker.domain.Day
 import com.stenosi.thirsttracker.domain.Drink
 import com.stenosi.thirsttracker.domain.Tracker
@@ -210,7 +213,11 @@ class WaterTest {
         assertEquals(60, Fluidity.BALANCED.framesPerSecond(120f))
         assertEquals(120, Fluidity.MAX.framesPerSecond(120f))
         assertEquals(60, Fluidity.MAX.framesPerSecond(60f))
-        assertEquals(30, Fluidity.MAX.framesPerSecond(120f, powerSave = true))
+        val mine = AppPreferences(fluidity = Fluidity.MAX)
+        assertEquals(Fluidity.SAVER, mine.inEffect(phoneSaving = true, chosenNow = false).fluidity)
+        assertTrue(!mine.inEffect(phoneSaving = true, chosenNow = false).show3d)
+        assertEquals(Fluidity.MAX, mine.inEffect(phoneSaving = true, chosenNow = true).fluidity)
+        assertEquals(Fluidity.MAX, mine.inEffect(phoneSaving = false, chosenNow = false).fluidity)
     }
 
     @Test
@@ -241,6 +248,34 @@ class WaterTest {
             assertTrue(sim.angle > previous)
             previous = sim.angle
         }
+    }
+
+    @Test
+    fun widgetShowsTheContainersThatMatchTheAmount() {
+        fun names(ml: Int, w: Float, h: Float) =
+            ContainerPlanner.plan(ml, 250, w, h).portions.map { it.container }
+
+        assertEquals(listOf(Container.BOTTLE_500), names(500, 340f, 200f))
+        assertEquals(listOf(Container.BOTTLE_1000), names(1000, 340f, 200f))
+        assertEquals(listOf(Container.BOTTLE_2000, Container.BOTTLE_1500), names(3500, 340f, 200f))
+        val oneAndABit = ContainerPlanner.plan(1300, 250, 340f, 200f).portions.single()
+        assertEquals(Container.BOTTLE_1500, oneAndABit.container)
+        assertEquals(1300f / 1500f, oneAndABit.fill, 0.001f)
+        // Basso: ci stanno solo i bicchieri.
+        assertTrue(names(1000, 340f, 55f).all { it == Container.GLASS })
+        assertEquals(4, names(1000, 340f, 55f).size)
+        // Minuscolo e tanto bevuto: un bicchiere con il suo "×n".
+        val tiny = ContainerPlanner.plan(3000, 250, 70f, 50f)
+        assertTrue(tiny.times > 1 && tiny.portions.size <= 2)
+        assertEquals(0f, ContainerPlanner.plan(0, 250, 340f, 200f).portions.single().fill, 0f)
+    }
+
+    @Test
+    fun theContainerOfEachDrinkIsSaved() {
+        val tracker = Tracker(today = 10).add(250, 1, Container.GLASS).add(500, 2, Container.BOTTLE_1000).add(100, 3)
+        assertEquals(listOf("g", "b1000", ""), tracker.days.getValue(10).drinks.map { it.container })
+        assertEquals(tracker.days, Tracker.decodeHistory(tracker.encodeHistory()))
+        assertEquals(Container.BOTTLE_1000, tracker.lastBottle())
     }
 }
 

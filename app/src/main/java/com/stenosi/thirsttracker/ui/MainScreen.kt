@@ -53,6 +53,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stenosi.thirsttracker.R
+import com.stenosi.thirsttracker.domain.Container
 import com.stenosi.thirsttracker.domain.Tracker
 import com.stenosi.thirsttracker.water.WaterSimulation
 import com.stenosi.thirsttracker.water.WaterView
@@ -74,6 +75,7 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
     var closing by remember { mutableStateOf(false) }
     var awake by remember { mutableStateOf(true) }
     var touches by remember { mutableIntStateOf(0) }
+    var pours by remember { mutableIntStateOf(0) }
     val view = LocalView.current
     // Al primo caricamento il livello compare già; dopo, l'acqua bevuta si versa.
     val shown = remember(water) { intArrayOf(-1) }
@@ -135,10 +137,10 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
         fun tick() {
             if (preferences.haptics) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         }
-        fun add(ml: Int) {
+        fun add(ml: Int, container: Container) {
             tick()
             if (!tracker.reached && tracker.todayMl + ml >= tracker.goalMl) water.celebrate()
-            viewModel.add(ml)
+            viewModel.add(ml, container)
         }
         fun open(next: Panel) {
             tick()
@@ -201,15 +203,26 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
             }
             Action("Bicchiere · ${tracker.glassMl} ml", controls) {
                 GlassButton(
-                    "add", { add(tracker.glassMl) }, Modifier.size(92.dp), radius = 46.dp,
+                    "add",
+                    {
+                        pours++
+                        add(tracker.glassMl, Container.GLASS)
+                    },
+                    Modifier.size(92.dp), radius = 46.dp,
                     visibility = controls, label = "Aggiungi un bicchiere",
-                ) { Icon(R.drawable.ic_glass, 42) }
+                ) { if (preferences.show3d) PouringGlass(pours, 78.dp) else Icon(R.drawable.ic_glass, 42) }
             }
             Action("Altro", controls) {
                 GlassButton(
                     "more", { open(Panel.ADD) }, Modifier.size(62.dp),
                     visibility = controls, label = "Bottiglia o altra quantità",
-                ) { Icon(R.drawable.ic_bottle) }
+                ) {
+                    if (preferences.show3d) {
+                        ContainerImage(tracker.lastBottle(), 0.6f, 56.dp, 56.dp, ButtonBottleLook)
+                    } else {
+                        Icon(R.drawable.ic_bottle)
+                    }
+                }
             }
         }
 
@@ -224,7 +237,9 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
         val closingNow = { closing = true }
         when (panel) {
             Panel.SETTINGS -> SettingsSheet(tracker, preferences, update, viewModel, closingNow, close)
-            Panel.ADD -> AddSheet(tracker, viewModel::glassSize, closingNow, close) { add(it) }
+            Panel.ADD -> AddSheet(tracker, preferences.show3d, viewModel::glassSize, closingNow, close) { ml, c ->
+                add(ml, c)
+            }
             Panel.HISTORY -> HistorySheet(tracker, closingNow, close)
             Panel.NONE -> Unit
         }

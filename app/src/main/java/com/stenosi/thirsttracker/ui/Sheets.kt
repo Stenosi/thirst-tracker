@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stenosi.thirsttracker.R
 import com.stenosi.thirsttracker.domain.AppPreferences
+import com.stenosi.thirsttracker.domain.Container
 import com.stenosi.thirsttracker.domain.Tracker
 import com.stenosi.thirsttracker.system.DrinkWidget
 import com.stenosi.thirsttracker.system.WaterWallpaper
@@ -120,7 +121,7 @@ fun SettingsSheet(
         Card("Fluidità") {
             val screenHz = LocalView.current.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 60f
             Segmented(listOf("Risparmio", "Bilanciata", "Massima"), preferences.fluidity.ordinal) { index ->
-                viewModel.configure { it.copy(fluidity = Fluidity.entries[index]) }
+                viewModel.chooseFluidity(Fluidity.entries[index])
             }
             Text(
                 when (preferences.fluidity) {
@@ -134,6 +135,16 @@ fun SettingsSheet(
                 },
                 color = Soft, fontSize = 12.sp,
             )
+        }
+
+        Card("Recipienti") {
+            val saver = preferences.fluidity == Fluidity.SAVER
+            Toggle(
+                "Recipienti 3D", preferences.show3d,
+                if (saver) "Spenti con la fluidità Risparmio" else "Bicchiere e bottiglie veri; spenti mostra le icone",
+            ) { on ->
+                if (!saver) viewModel.configure { it.copy(containers3d = on) }
+            }
         }
 
         Card("Sensazioni") {
@@ -181,21 +192,21 @@ fun SettingsSheet(
     }
 }
 
-private val bottles = listOf(330, 500, 1000, 1500, 2000)
 private val quarters = listOf("¼", "½", "¾", "Tutta")
 
 /** "Cosa hai bevuto?": un bicchiere, oppure una bottiglia intera o a quarti. */
 @Composable
 fun AddSheet(
     tracker: Tracker,
+    show3d: Boolean,
     onGlassSize: (Int) -> Unit,
     onClosing: () -> Unit,
     onClosed: () -> Unit,
-    onAdd: (Int) -> Unit,
+    onAdd: (Int, Container) -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(1) }
     var glass by remember { mutableIntStateOf(tracker.glassMl) }
-    var size by remember { mutableIntStateOf(1500) }
+    var bottle by remember { mutableStateOf(tracker.lastBottle()) }
     var quarter by remember { mutableIntStateOf(2) }
 
     Sheet("Cosa hai bevuto?", onClosing, onClosed) { close ->
@@ -203,10 +214,17 @@ fun AddSheet(
         Segmented(listOf("Bicchiere", "Bottiglia"), tab) { tab = it }
         if (tab == 0) {
             Card("Quanto tiene il tuo bicchiere") {
-                Image(
-                    painterResource(R.drawable.ic_glass), contentDescription = null,
-                    modifier = Modifier.size(56.dp).align(Alignment.CenterHorizontally),
-                )
+                if (show3d) {
+                    ContainerImage(
+                        Container.GLASS, 1f, 110.dp, 110.dp, GlassLook,
+                        Modifier.align(Alignment.CenterHorizontally),
+                    )
+                } else {
+                    Image(
+                        painterResource(R.drawable.ic_glass), contentDescription = null,
+                        modifier = Modifier.size(56.dp).align(Alignment.CenterHorizontally),
+                    )
+                }
                 fun set(value: Int) {
                     glass = value.coerceIn(50, 1000)
                     onGlassSize(glass)
@@ -214,15 +232,26 @@ fun AddSheet(
                 Stepper("$glass ml", { set(glass - 10) }, { set(glass + 10) })
             }
             Confirm("Aggiungi un bicchiere") {
-                onAdd(glass)
+                onAdd(glass, Container.GLASS)
                 close()
             }
         } else {
             Card("Quale bottiglia") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    bottles.forEach { b ->
-                        FillButton({ size = b }, Modifier.weight(1f).height(44.dp), selected = b == size) {
-                            Text(if (b < 1000) "$b ml" else liters(b), color = Color.White, fontSize = 13.sp)
+                    Container.bottles.forEach { b ->
+                        val name = if (b.ml < 1000) "${b.ml} ml" else liters(b.ml)
+                        FillButton(
+                            { bottle = b }, Modifier.weight(1f).height(if (show3d) 156.dp else 44.dp),
+                            shape = RoundedCornerShape(18.dp), selected = b == bottle,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (show3d) {
+                                    // Nella bottiglia scelta resta quello che non hai bevuto.
+                                    val left = if (b == bottle) 1f - quarter / 4f else 1f
+                                    ContainerImage(b, left, 64.dp, 128.dp, PanelBottleLook)
+                                }
+                                Text(name, color = Color.White, fontSize = 13.sp)
+                            }
                         }
                     }
                 }
@@ -247,9 +276,9 @@ fun AddSheet(
                     }
                 }
             }
-            val ml = size * quarter / 4
+            val ml = bottle.ml * quarter / 4
             Confirm("Aggiungi $ml ml") {
-                onAdd(ml)
+                onAdd(ml, bottle)
                 close()
             }
         }

@@ -34,6 +34,7 @@ class DrinkRepository(private val context: Context) {
     private val autoHideKey = booleanPreferencesKey("auto_hide")
     private val reminderKey = intPreferencesKey("reminder_hours")
     private val fluidityKey = stringPreferencesKey("fluidity")
+    private val containersKey = booleanPreferencesKey("containers_3d")
 
     // Chiavi della 0.1.1, che salvava solo il conteggio del giorno.
     private val oldDayKey = longPreferencesKey("day")
@@ -52,7 +53,9 @@ class DrinkRepository(private val context: Context) {
             prefs[autoHideKey] = next.autoHide
             prefs[reminderKey] = next.reminderHours
             prefs[fluidityKey] = next.fluidity.name
+            prefs[containersKey] = next.containers3d
         }
+        DrinkWidget.refresh(context)
     }
 
     private fun readPreferences(prefs: Preferences) = AppPreferences(
@@ -62,6 +65,7 @@ class DrinkRepository(private val context: Context) {
         autoHide = prefs[autoHideKey] ?: true,
         reminderHours = prefs[reminderKey] ?: 0,
         fluidity = Fluidity.entries.firstOrNull { it.name == prefs[fluidityKey] } ?: Fluidity.BALANCED,
+        containers3d = prefs[containersKey] ?: true,
     )
 
     suspend fun update(change: (Tracker) -> Tracker) {

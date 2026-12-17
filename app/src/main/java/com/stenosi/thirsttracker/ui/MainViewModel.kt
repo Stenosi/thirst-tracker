@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.stenosi.thirsttracker.data.DrinkRepository
 import com.stenosi.thirsttracker.data.Updater
 import com.stenosi.thirsttracker.domain.AppPreferences
+import com.stenosi.thirsttracker.domain.Container
 import com.stenosi.thirsttracker.system.Reminders
+import com.stenosi.thirsttracker.water.Fluidity
 import com.stenosi.thirsttracker.domain.Tracker
 import java.io.File
 import java.util.Calendar
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,15 +28,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val tracker = repository.tracker.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun add(ml: Int) {
+    fun add(ml: Int, container: Container? = null) {
         val now = Calendar.getInstance()
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        update { it.add(ml, minute) }
+        update { it.add(ml, minute, container) }
     }
 
     fun undo() = update { it.undo() }
-    val preferences =
-        repository.preferences.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val phoneSaving = MutableStateFlow(false)
+    private val chosenNow = MutableStateFlow(false)
+
+    val preferences = combine(repository.preferences, phoneSaving, chosenNow) { saved, saving, chosen ->
+        saved.inEffect(saving, chosen)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setPhoneSaving(saving: Boolean) {
+        phoneSaving.value = saving
+    }
+
+    /** Uscendo dall'app la scelta a mano decade: al rientro conta di nuovo il telefono. */
+    fun left() {
+        chosenNow.value = false
+    }
+
+    fun chooseFluidity(fluidity: Fluidity) {
+        chosenNow.value = true
+        configure { it.copy(fluidity = fluidity) }
+    }
 
     fun goalGlasses(value: Int) = update { it.withSettings(goal = value) }
     fun goalMillilitres(value: Int) = update { it.withSettings(targetMl = value) }

@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.opengl.GLSurfaceView
-import android.os.PowerManager
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 
@@ -64,8 +63,7 @@ class WaterView(context: Context, input: SensorInput, val glass: GlassScene) : G
     }
 
     private fun applyFluidity() {
-        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        val fps = fluidity.framesPerSecond(screenHz, power.isPowerSaveMode)
+        val fps = fluidity.framesPerSecond(screenHz)
         pacer.fps = fps
         // Per andare oltre i 60 bisogna chiederlo anche allo schermo.
         (context as? Activity)?.window?.let { window ->

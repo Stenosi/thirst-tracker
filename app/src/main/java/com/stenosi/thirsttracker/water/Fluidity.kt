@@ -5,9 +5,9 @@ enum class Fluidity {
     SAVER, BALANCED, MAX;
 
     /** Fotogrammi al secondo su uno schermo che arriva a [screenHz]. */
-    fun framesPerSecond(screenHz: Float, powerSave: Boolean = false): Int = when {
-        powerSave || this == SAVER -> 30
-        this == BALANCED -> 60
-        else -> screenHz.toInt().coerceIn(60, 165)
+    fun framesPerSecond(screenHz: Float): Int = when (this) {
+        SAVER -> 30
+        BALANCED -> 60
+        MAX -> screenHz.toInt().coerceIn(60, 165)
     }
 }

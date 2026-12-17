@@ -1,6 +1,11 @@
 package com.stenosi.thirsttracker.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -44,6 +49,28 @@ class MainActivity : ComponentActivity() {
         water.onResume()
         tilt.start()
         viewModel.refresh()
+    }
+
+    /** Il risparmio energetico si può accendere anche con l'app aperta. */
+    private val powerChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = readPowerSaving()
+    }
+
+    private fun readPowerSaving() {
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        viewModel.setPhoneSaving(power.isPowerSaveMode)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        registerReceiver(powerChanges, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+        readPowerSaving()
+    }
+
+    override fun onStop() {
+        unregisterReceiver(powerChanges)
+        viewModel.left()
+        super.onStop()
     }
 
     override fun onPause() {

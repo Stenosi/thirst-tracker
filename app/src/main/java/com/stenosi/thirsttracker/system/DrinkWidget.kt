@@ -6,29 +6,29 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.widget.RemoteViews
+import android.os.Bundle
 import com.stenosi.thirsttracker.R
 import com.stenosi.thirsttracker.data.DrinkRepository
 import com.stenosi.thirsttracker.ui.MainActivity
-import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Widget sulla Home: quanto si è bevuto oggi e un tasto per aggiungere un bicchiere. */
+/** Widget sulla Home: quanto si è bevuto oggi, nei recipienti. Toccandolo si apre l'app. */
 class DrinkWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refresh(context)
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = draw(context)
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action != ADD) return
+    /** Ridimensionandolo cambiano i recipienti che ci stanno. */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
+        draw(context)
+
+    /** Tiene sveglio il processo finché le immagini non sono pronte. */
+    private fun draw(context: Context) {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val now = Calendar.getInstance()
-                val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-                DrinkRepository(context.applicationContext).update { it.add(it.glassMl, minute) }
+                paint(context.applicationContext)
             } finally {
                 pending.finish()
             }
@@ -36,31 +36,25 @@ class DrinkWidget : AppWidgetProvider() {
     }
 
     companion object {
-        private const val ADD = "com.stenosi.thirsttracker.ADD_GLASS"
-
         /** Ridisegna i widget presenti, se ce ne sono. */
         fun refresh(context: Context) {
             val app = context.applicationContext
+            CoroutineScope(Dispatchers.IO).launch { paint(app) }
+        }
+
+        private suspend fun paint(app: Context) {
             val manager = AppWidgetManager.getInstance(app) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(app, DrinkWidget::class.java))
             if (ids.isEmpty()) return
-            CoroutineScope(Dispatchers.IO).launch {
-                val tracker = DrinkRepository(app).tracker.first()
-                val views = RemoteViews(app.packageName, R.layout.widget)
-                views.setTextViewText(R.id.widget_amount, "${tracker.todayMl} ml")
-                views.setTextViewText(R.id.widget_goal, "di ${tracker.goalMl} ml")
-                views.setProgressBar(R.id.widget_progress, tracker.goalMl, tracker.todayMl, false)
-                views.setTextViewText(R.id.widget_add, "+ ${tracker.glassMl}")
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                views.setOnClickPendingIntent(
-                    R.id.widget_add,
-                    PendingIntent.getBroadcast(app, 1, Intent(app, DrinkWidget::class.java).setAction(ADD), flags),
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_root,
-                    PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java), flags),
-                )
-                manager.updateAppWidget(ids, views)
+            val tracker = DrinkRepository(app).tracker.first()
+            val open = PendingIntent.getActivity(
+                app, 0, Intent(app, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            for (id in ids) {
+                val views = WidgetPainter.views(app, manager, id, tracker)
+                views.setOnClickPendingIntent(R.id.widget_root, open)
+                manager.updateAppWidget(id, views)
             }
         }
     }

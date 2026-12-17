@@ -16,6 +16,7 @@ Every glass you log pours in from the top and raises the level. Tilt your phone 
   <img src="docs/screenshots/inclinato.jpg" width="24%" alt="Water stays level when you tilt the phone">
   <img src="docs/screenshots/sul-tavolo.jpg" width="24%" alt="Top view with the phone on a table">
   <img src="docs/screenshots/aggiungi.jpg" width="24%" alt="Adding a bottle">
+  <img src="docs/screenshots/widget.jpg" width="24%" alt="Widget with bottles">
 </p>
 
 ## Features
@@ -27,7 +28,8 @@ Every glass you log pours in from the top and raises the level. Tilt your phone 
 - Dry screen at zero, completely full at your goal.
 
 **The log**
-- Add a glass with one tap, or a bottle from 330 ml to 2 L: a quarter, half, three quarters or all of it.
+- Add a glass with one tap, or a 500 ml, 1, 1.5 or 2 L bottle: a quarter, half, three quarters or all of it.
+- 3D glass and bottles, to scale: the glass on the button empties as the water falls (can be turned off in Options).
 - The more you drink, the more drops fall.
 - Goal in glasses or millilitres.
 - Day streak, best streak, monthly calendar and day-by-day history.
@@ -35,7 +37,7 @@ Every glass you log pours in from the top and raises the level. Tilt your phone 
 
 **Beyond the app**
 - Reminders every 1, 2 or 3 hours, daytime only and only while you are short of your goal.
-- Home screen widget with a button to add a glass.
+- Home screen widget showing what you drank in real glasses and bottles, picked to fit the widget size. Tap it to open the app.
 - Today's water as your live wallpaper: it only moves while you can see it.
 - "Liquid glass" interface: glass buttons and sheets that bend the water behind them.
 - After a few seconds the controls fade away and only the water remains.
@@ -57,6 +59,12 @@ You need a phone running **Android 7 or later**.
 No account, no ads, no tracking. What you log stays on your phone (and in your Android backup, if you use it). The app goes online only when you check for updates, and only to GitHub.
 
 ## What's new
+
+### 0.1.7
+- 3D containers: emptying glass on the button, four bottles in the sheet (330 ml removed), option to turn them off.
+- New widget: shows your water in containers and opens the app.
+- When the phone is in battery saver the app starts in Saver smoothness; you can change it for that session.
+- The history remembers which container you used.
 
 ### 0.1.6
 - New "Fluidità" (smoothness) option: Saver, Balanced (default) or Max.
@@ -81,7 +89,7 @@ No account, no ads, no tracking. What you log stays on your phone (and in your A
 - First version.
 
 ## Coming next
-More liquids (tea, coffee with crema, cola, sparkling water), illustrated bottles, more languages and imperial units. See the [ideas](docs/idee.md) (in Italian).
+More liquids (tea, coffee with crema, cola, sparkling water), more containers, more languages and imperial units. See the [ideas](docs/idee.md) (in Italian).
 
 ## For developers
 Kotlin, Jetpack Compose and OpenGL ES 3, with no external graphics libraries.

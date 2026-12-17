@@ -50,3 +50,8 @@ Da decidere: aggiungere in futuro un'opzione "mescola" che fa un colore unico.
 - Il livello nel recipiente segue quanto si è bevuto; quando si tocca "+" succede qualcosa (un passaggio tra due o tre immagini).
 - Animazione continua: un widget Android non può ridisegnarsi a ciclo continuo in modo sensato. Si può avere una breve animazione a fotogrammi (`ViewFlipper`), da valutare per il consumo.
 
+## Recipienti (dal 2026-12-17)
+- Fatti in 0.1.7: bicchiere e bottiglie 3D, widget a recipienti.
+- Da parte: la lattina (già nello shader del design), per quando ci saranno altre bevande.
+- Più avanti, se si vuole: una vista con il recipiente a tutto schermo al posto dell'acqua.
+

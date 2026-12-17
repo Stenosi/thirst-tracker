@@ -1,7 +1,7 @@
 package com.stenosi.thirsttracker.domain
 
-/** Una bevuta: quantità e minuto del giorno. */
-data class Drink(val ml: Int, val minute: Int)
+/** Una bevuta: quantità, minuto del giorno e codice del recipiente (vuoto se non si sa). */
+data class Drink(val ml: Int, val minute: Int, val container: String = "")
 
 /** Un giorno dello storico, con l'obiettivo che valeva quel giorno. */
 data class Day(val day: Long, val goalMl: Int, val drinks: List<Drink>) {
@@ -23,10 +23,16 @@ data class Tracker(
     val todayMl get() = days[today]?.totalMl ?: 0
     val reached get() = todayMl >= goalMl
 
-    fun add(ml: Int, minute: Int): Tracker {
+    /** L'ultima bottiglia usata, da mostrare sul bottone. */
+    fun lastBottle(): Container = days.values.sortedByDescending { it.day }.asSequence()
+        .flatMap { it.drinks.asReversed().asSequence() }
+        .mapNotNull { Container.of(it.container) }
+        .firstOrNull { it != Container.GLASS } ?: Container.BOTTLE_1500
+
+    fun add(ml: Int, minute: Int, container: Container? = null): Tracker {
         if (ml <= 0) return this
         val current = days[today] ?: Day(today, goalMl, emptyList())
-        return copy(days = days + (today to current.copy(drinks = current.drinks + Drink(ml, minute))))
+        return copy(days = days + (today to current.copy(drinks = current.drinks + Drink(ml, minute, container?.code.orEmpty()))))
     }
 
     /** Toglie l'ultima bevuta di oggi. */
@@ -76,9 +82,11 @@ data class Tracker(
         return best
     }
 
-    /** Una riga per giorno: `giorno|obiettivo|ml@minuto,ml@minuto`. */
+    /** Una riga per giorno: `giorno|obiettivo|ml@minuto@recipiente,ml@minuto`. */
     fun encodeHistory(): String = days.values.sortedBy { it.day }.joinToString("\n") { d ->
-        "${d.day}|${d.goalMl}|" + d.drinks.joinToString(",") { "${it.ml}@${it.minute}" }
+        "${d.day}|${d.goalMl}|" + d.drinks.joinToString(",") {
+            "${it.ml}@${it.minute}" + if (it.container.isEmpty()) "" else "@${it.container}"
+        }
     }
 
     companion object {
@@ -90,7 +98,7 @@ data class Tracker(
             val drinks = parts[2].split(',').mapNotNull { entry ->
                 val fields = entry.split('@')
                 val ml = fields[0].toIntOrNull() ?: return@mapNotNull null
-                Drink(ml, fields.getOrNull(1)?.toIntOrNull() ?: 0)
+                Drink(ml, fields.getOrNull(1)?.toIntOrNull() ?: 0, fields.getOrNull(2).orEmpty())
             }
             day to Day(day, goal, drinks)
         }.toMap()

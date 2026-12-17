@@ -26,6 +26,7 @@ Serve JDK 17+ e Android SDK 36.
 - `sensors/` `TiltProvider`
 - `domain/`, `data/` storico, streak e DataStore
 - `ui/` Compose
+- `containers/` recipienti 3D: `ContainerShader` (GLSL portato dal design approvato) e `ContainerRenderer`, che li disegna fuori schermo in immagini da riusare (mai a ogni fotogramma).
 
 ## Regole
 - La simulazione (`water/` tranne renderer, view, `GlassPass`) non dipende da Android: si testa sulla JVM.
