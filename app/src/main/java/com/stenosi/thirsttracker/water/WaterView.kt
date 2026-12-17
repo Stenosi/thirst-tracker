@@ -3,6 +3,7 @@ package com.stenosi.thirsttracker.water
 import android.annotation.SuppressLint
 import android.content.Context
 import android.opengl.GLSurfaceView
+import android.os.PowerManager
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 
@@ -14,7 +15,8 @@ class WaterView(context: Context, input: SensorInput, val glass: GlassScene) : G
         setEGLContextClientVersion(3)
         preserveEGLContextOnPause = true
         setRenderer(renderer)
-        renderMode = RENDERMODE_CONTINUOUSLY
+        // I fotogrammi li chiede il FramePacer.
+        renderMode = RENDERMODE_WHEN_DIRTY
     }
 
     /** La vibrazione quando un'ondata sbatte. */
@@ -28,6 +30,20 @@ class WaterView(context: Context, input: SensorInput, val glass: GlassScene) : G
 
     fun setFill(fill: Float, pouredMl: Int = 0, snap: Boolean = false) =
         queueEvent { renderer.setFill(fill, pouredMl, snap) }
+
+    private val pacer = FramePacer { requestRender() }
+
+    override fun onResume() {
+        super.onResume()
+        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        pacer.fps = if (power.isPowerSaveMode) 30 else 60
+        pacer.start()
+    }
+
+    override fun onPause() {
+        pacer.stop()
+        super.onPause()
+    }
 
     fun setBehaviour(mode: ViewMode, motion: Boolean) = queueEvent {
         renderer.viewMode = mode

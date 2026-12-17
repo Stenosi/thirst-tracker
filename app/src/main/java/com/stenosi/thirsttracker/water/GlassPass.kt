@@ -44,7 +44,7 @@ internal class GlassPass(private val glass: GlassScene) {
     }
 
     /** Il framebuffer in cui disegnare la scena: quello dello schermo se non c'è vetro. */
-    fun sceneTarget(): Int = if (glass.panes.isEmpty()) 0 else buffers[0]
+    fun sceneTarget(): Int = if (glass.panes.values.none { it.alpha > 0.01f }) 0 else buffers[0]
 
     /** Porta la scena sullo schermo e ci appoggia sopra le lastre. */
     fun compose(tiltX: Float, tiltY: Float) {

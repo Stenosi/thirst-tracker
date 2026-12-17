@@ -195,7 +195,7 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
             Action("Annulla", controls) {
                 GlassButton(
                     "undo", { tick(); viewModel.undo() }, Modifier.size(62.dp),
-                    enabled = tracker.todayMl > 0, visibility = controls, label = "Annulla",
+                    enabled = tracker.todayMl > 0, visibility = controls, label = "Annulla", repeats = true,
                 ) { Icon(R.drawable.ic_undo) }
             }
             Action("Bicchiere · ${tracker.glassMl} ml", controls) {

@@ -17,6 +17,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.stenosi.thirsttracker.water.GlassPane
 import com.stenosi.thirsttracker.water.GlassScene
+import kotlinx.coroutines.delay
 
 val Pill: Shape = RoundedCornerShape(50)
 val Aqua = Color(0xFF8BE0FF)
@@ -88,6 +90,8 @@ fun GlassButton(
     enabled: Boolean = true,
     visibility: Float = 1f,
     label: String? = null,
+    /** Tenendo premuto ripete l'azione, sempre più in fretta. */
+    repeats: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -102,10 +106,26 @@ fun GlassButton(
         label = "press",
     )
     val dim = if (enabled) 1f else 0.45f
+    val action by rememberUpdatedState(onClick)
+    // Dopo una ripetizione il rilascio non deve contare come un tocco in più.
+    var repeated by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed, enabled) {
+        if (!pressed) return@LaunchedEffect
+        repeated = false
+        if (!repeats || !enabled) return@LaunchedEffect
+        delay(450)
+        var count = 0
+        while (true) {
+            repeated = true
+            action()
+            count++
+            delay(if (count < 5) 220L else if (count < 15) 140L else 95L)
+        }
+    }
     Box(
         modifier
             .liquidGlass(key, radius, press, touch, visibility)
-            .clickable(source, indication = null, enabled = enabled && visibility > 0.9f, onClick = onClick)
+            .clickable(source, indication = null, enabled = enabled && visibility > 0.9f) { if (!repeated) action() }
             .semantics { if (label != null) contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

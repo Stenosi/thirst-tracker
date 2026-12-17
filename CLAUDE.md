@@ -7,7 +7,7 @@ Priorità: resa semi 3D dei liquidi e prestazioni, poi il tracker.
 - Con l'utente si parla in italiano.
 
 ## README e rilasci
-- `README.md` è la vetrina pubblica dell'app (in italiano, per chi la usa). **Ogni modifica che finisce in una release va riportata nel README**: nella sezione "Novità" sempre, e in "Cosa fa", "Installazione", "Privacy" o nelle immagini (`docs/screenshots/`) quando cambiano. Anche le modifiche piccole.
+- `README.md` è la vetrina pubblica dell'app (in italiano, per chi la usa). **Ogni modifica che finisce in una release va riportata in tutti e due i README** (`README.md` italiano e `README.en.md` inglese): nella sezione "Novità" sempre, e in "Cosa fa", "Installazione", "Privacy" o nelle immagini (`docs/screenshots/`) quando cambiano. Anche le modifiche piccole.
 
 ## Regole dell'interfaccia
 - Gli slider scattano sempre sugli step (`steps`, con il valore già arrotondato): mai un cursore che si ferma a metà.

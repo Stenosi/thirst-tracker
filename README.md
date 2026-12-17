@@ -1,5 +1,10 @@
 # Thirst Tracker 💧
 
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/Italiano-0b7fc1?style=for-the-badge" alt="Italiano"></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/English-555555?style=for-the-badge" alt="English"></a>
+</p>
+
 **L'app che ti ricorda di bere, con l'acqua vera sullo schermo.**
 
 Ogni bicchiere che registri cade dall'alto e alza il livello. Inclina il telefono e l'acqua resta in piano, scuotilo e sbatte contro i bordi staccandosi in pezzi, appoggialo sul tavolo e la guardi dall'alto. Quando raggiungi l'obiettivo, lo schermo è pieno.
@@ -24,12 +29,12 @@ Ogni bicchiere che registri cade dall'alto e alza il livello. Inclina il telefon
 - Più bevi, più gocce cadono.
 - Obiettivo in bicchieri o in millilitri.
 - Streak dei giorni di fila, record, calendario del mese e storico giorno per giorno.
-- Annulla l'ultima bevuta se hai sbagliato.
+- Annulla l'ultima bevuta se hai sbagliato; tieni premuto per toglierne più di una.
 
 **Intorno all'app**
 - Promemoria ogni 1, 2 o 3 ore, solo di giorno e solo finché manca qualcosa.
 - Widget per la schermata Home con il tasto per aggiungere un bicchiere.
-- L'acqua di oggi come sfondo animato del telefono.
+- L'acqua di oggi come sfondo animato del telefono: si muove solo quando la vedi.
 - Interfaccia in "liquid glass": bottoni e pannelli di vetro che deformano l'acqua dietro.
 - Dopo qualche secondo i comandi sfumano e resta solo l'acqua.
 
@@ -50,6 +55,13 @@ Serve un telefono con **Android 7 o successivo**.
 Nessun account, nessuna pubblicità, nessun tracciamento. Quello che registri resta sul telefono (ed entra nel backup di Android, se lo usi). L'app si collega a Internet solo quando tocchi "Cerca aggiornamenti", e solo a GitHub.
 
 ## Novità
+
+### 0.1.5
+- Tieni premuto "Annulla" per svuotare in fretta.
+- Sfondo animato: lavora solo quando è in vista, a 30 fotogrammi al secondo, fermo nelle app recenti e col risparmio energetico; reagisce con più delicatezza allo scorrimento.
+- App limitata a 60 fotogrammi al secondo, per consumare meno.
+- Goccia dell'icona un po' più piccola.
+- README anche in inglese.
 
 ### 0.1.4
 - I comandi sfumano da soli e tornano al primo tocco.

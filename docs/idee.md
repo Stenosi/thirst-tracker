@@ -37,3 +37,16 @@ Da decidere: aggiungere in futuro un'opzione "mescola" che fa un colore unico.
 - Temi di colore.
 - Storico con grafici mensili (ora c'è il calendario).
 
+## Lingue (richiesta del 2026-12-17)
+- Aggiungere l'inglese nell'app e predisporre altre lingue, se gli utenti le chiedono.
+- Come: spostare tutti i testi da Compose, widget e notifiche in `res/values/strings.xml` (italiano) e `values-en/`; usare i plurali per "bicchieri" e "giorni"; date e numeri con la lingua del telefono.
+
+## Unità di misura (richiesta del 2026-12-17)
+- Oltre a ml e litri, le unità degli altri paesi: fluid ounce US e imperiali (UK), eventualmente cups.
+- Come: lo storico resta in ml; si converte solo quando si mostra o si inserisce. Bottiglie e passi vanno ripensati per unità (es. 16,9 fl oz invece di 500 ml).
+
+## Widget più bello (richiesta del 2026-12-17)
+- Un recipiente diverso secondo la grandezza del widget: bicchiere, bottiglia da 1 L, 1,5 L, 2 L, borraccia grande, boccione dell'acqua con il bicchiere di plastica.
+- Il livello nel recipiente segue quanto si è bevuto; quando si tocca "+" succede qualcosa (un passaggio tra due o tre immagini).
+- Animazione continua: un widget Android non può ridisegnarsi a ciclo continuo in modo sensato. Si può avere una breve animazione a fotogrammi (`ViewFlipper`), da valutare per il consumo.
+

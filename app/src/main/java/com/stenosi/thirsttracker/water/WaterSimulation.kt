@@ -152,7 +152,7 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
     }
 
     /** Tocco in ([x], [y]), coordinate schermo della simulazione. */
-    fun poke(x: Float, y: Float, strength: Float = 1f) {
+    fun poke(x: Float, y: Float, strength: Float = 1f, extras: Boolean = true) {
         if (fill < DRY) return
         if (flatness > 0.7f) {
             ripples.disturb(x + 0.5f, y / height + 0.5f, -0.018f * strength, 4)
@@ -163,10 +163,10 @@ class WaterSimulation(val height: Float, private val random: Random = Random.Def
         if (depth > -0.05f) {
             ripples.disturb(u, 0.15f, -0.025f * strength, 4)
             ripples.disturb(u, 0.85f, -0.012f * strength, 4)
-            if (depth > 0.05f) {
+            if (extras && depth > 0.05f) {
                 repeat(3) { spawnBubble(x + jitter(0.03f), y + jitter(0.03f)) }
             }
-        } else {
+        } else if (extras) {
             particles.spawn(Particles.DROP, x, y, jitter(0.1f), jitter(0.1f), 0.012f)
         }
     }
