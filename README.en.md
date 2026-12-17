@@ -40,7 +40,7 @@ Every glass you log pours in from the top and raises the level. Tilt your phone 
 - "Liquid glass" interface: glass buttons and sheets that bend the water behind them.
 - After a few seconds the controls fade away and only the water remains.
 
-**Your way** (in Options): automatic, always upright or always top view; motion sensors on or off; vibration; auto-hiding controls.
+**Your way** (in Options): smoothness Saver (30 fps), Balanced (60 fps) or Max (your screen's refresh rate, 120 Hz and up); automatic, always upright or always top view; motion sensors on or off; vibration; auto-hiding controls.
 
 ## Install
 
@@ -57,6 +57,9 @@ You need a phone running **Android 7 or later**.
 No account, no ads, no tracking. What you log stays on your phone (and in your Android backup, if you use it). The app goes online only when you check for updates, and only to GitHub.
 
 ## What's new
+
+### 0.1.6
+- New "Fluidità" (smoothness) option: Saver, Balanced (default) or Max.
 
 ### 0.1.5
 - Press and hold "Undo" to empty quickly.

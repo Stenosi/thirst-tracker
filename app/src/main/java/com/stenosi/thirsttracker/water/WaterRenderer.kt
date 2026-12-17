@@ -24,6 +24,7 @@ class WaterRenderer(private val input: SensorInput, glass: GlassScene) : GLSurfa
     var reducedMotion = false
     var viewMode = ViewMode.AUTO
     var motion = true
+    var framesPerSecond = 60
     var onImpact: ((Float) -> Unit)? = null
 
     private var scene = 0
@@ -147,6 +148,7 @@ class WaterRenderer(private val input: SensorInput, glass: GlassScene) : GLSurfa
         sim.reducedMotion = reducedMotion
         sim.viewMode = viewMode
         sim.motion = motion
+        sim.tick = if (framesPerSecond > 60) 1f / framesPerSecond else WaterSimulation.STEP
         input.applyTo(sim)
         sim.advance(dt)
         if (sim.impact > 0f) {

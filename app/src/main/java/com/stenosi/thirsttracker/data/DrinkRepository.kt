@@ -13,6 +13,7 @@ import com.stenosi.thirsttracker.domain.Day
 import com.stenosi.thirsttracker.domain.Drink
 import com.stenosi.thirsttracker.domain.Tracker
 import com.stenosi.thirsttracker.system.DrinkWidget
+import com.stenosi.thirsttracker.water.Fluidity
 import com.stenosi.thirsttracker.water.ViewMode
 import java.util.Calendar
 import java.util.TimeZone
@@ -32,6 +33,7 @@ class DrinkRepository(private val context: Context) {
     private val hapticsKey = booleanPreferencesKey("haptics")
     private val autoHideKey = booleanPreferencesKey("auto_hide")
     private val reminderKey = intPreferencesKey("reminder_hours")
+    private val fluidityKey = stringPreferencesKey("fluidity")
 
     // Chiavi della 0.1.1, che salvava solo il conteggio del giorno.
     private val oldDayKey = longPreferencesKey("day")
@@ -49,6 +51,7 @@ class DrinkRepository(private val context: Context) {
             prefs[hapticsKey] = next.haptics
             prefs[autoHideKey] = next.autoHide
             prefs[reminderKey] = next.reminderHours
+            prefs[fluidityKey] = next.fluidity.name
         }
     }
 
@@ -58,6 +61,7 @@ class DrinkRepository(private val context: Context) {
         haptics = prefs[hapticsKey] ?: true,
         autoHide = prefs[autoHideKey] ?: true,
         reminderHours = prefs[reminderKey] ?: 0,
+        fluidity = Fluidity.entries.firstOrNull { it.name == prefs[fluidityKey] } ?: Fluidity.BALANCED,
     )
 
     suspend fun update(change: (Tracker) -> Tracker) {

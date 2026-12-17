@@ -88,6 +88,7 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
     LaunchedEffect(preferenceState) {
         val p = preferenceState ?: return@LaunchedEffect
         water.haptics = p.haptics
+        water.fluidity = p.fluidity
         water.setBehaviour(p.view, p.motion)
     }
     // Senza tocchi per un po' resta solo l'acqua; muovere il telefono non fa tornare i comandi.

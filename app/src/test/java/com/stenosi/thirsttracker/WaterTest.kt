@@ -3,6 +3,7 @@ package com.stenosi.thirsttracker
 import com.stenosi.thirsttracker.domain.Day
 import com.stenosi.thirsttracker.domain.Drink
 import com.stenosi.thirsttracker.domain.Tracker
+import com.stenosi.thirsttracker.water.Fluidity
 import com.stenosi.thirsttracker.water.LevelSolver
 import com.stenosi.thirsttracker.water.Particles
 import com.stenosi.thirsttracker.water.ViewMode
@@ -202,4 +203,44 @@ class WaterTest {
         repeat(300) { sim.advance(WaterSimulation.STEP) }
         assertEquals(1f, sim.upY, 0.01f)
     }
+
+    @Test
+    fun fluidityPicksTheFrameRate() {
+        assertEquals(30, Fluidity.SAVER.framesPerSecond(120f))
+        assertEquals(60, Fluidity.BALANCED.framesPerSecond(120f))
+        assertEquals(120, Fluidity.MAX.framesPerSecond(120f))
+        assertEquals(60, Fluidity.MAX.framesPerSecond(60f))
+        assertEquals(30, Fluidity.MAX.framesPerSecond(120f, powerSave = true))
+    }
+
+    @Test
+    fun at120HzTheWaterMovesEveryFrameAndBehavesTheSame() {
+        fun run(hz: Int): Pair<Float, Float> {
+            val sim = WaterSimulation(2.2f, Random(13))
+            sim.snapFill(0.5f)
+            sim.tick = if (hz > 60) 1f / hz else WaterSimulation.STEP
+            sim.setGravity(6f, 7.7f, 0f)
+            repeat(hz / 4) { sim.advance(1f / hz) }
+            val early = sim.angle
+            sim.pourTo(0.7f)
+            repeat(hz * 8) { sim.advance(1f / hz) }
+            assertEquals(0.7f, sim.fill, 0.005f)
+            return early to sim.angle
+        }
+        val slow = run(60)
+        val fast = run(120)
+        assertEquals(slow.first, fast.first, 0.03f)
+        assertEquals(slow.second, fast.second, 0.001f)
+
+        val sim = WaterSimulation(2.2f, Random(14))
+        sim.tick = 1f / 120f
+        sim.setGravity(9.81f, 0f, 0f)
+        var previous = sim.angle
+        repeat(20) {
+            sim.advance(1f / 120f)
+            assertTrue(sim.angle > previous)
+            previous = sim.angle
+        }
+    }
 }
+

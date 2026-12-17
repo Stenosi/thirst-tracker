@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +47,7 @@ import com.stenosi.thirsttracker.domain.AppPreferences
 import com.stenosi.thirsttracker.domain.Tracker
 import com.stenosi.thirsttracker.system.DrinkWidget
 import com.stenosi.thirsttracker.system.WaterWallpaper
+import com.stenosi.thirsttracker.water.Fluidity
 import com.stenosi.thirsttracker.water.ViewMode
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -113,6 +115,25 @@ fun SettingsSheet(
             Toggle("Nascondi i comandi", preferences.autoHide, "Dopo qualche secondo resta solo l'acqua") { on ->
                 viewModel.configure { it.copy(autoHide = on) }
             }
+        }
+
+        Card("Fluidità") {
+            val screenHz = LocalView.current.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 60f
+            Segmented(listOf("Risparmio", "Bilanciata", "Massima"), preferences.fluidity.ordinal) { index ->
+                viewModel.configure { it.copy(fluidity = Fluidity.entries[index]) }
+            }
+            Text(
+                when (preferences.fluidity) {
+                    Fluidity.SAVER -> "30 fotogrammi al secondo: il consumo più basso."
+                    Fluidity.BALANCED -> "60 fotogrammi al secondo."
+                    Fluidity.MAX -> if (screenHz > 61f) {
+                        "${screenHz.roundToInt()} fotogrammi al secondo, come il tuo schermo. Consuma di più."
+                    } else {
+                        "Il tuo schermo arriva a 60: non cambia nulla rispetto a Bilanciata."
+                    }
+                },
+                color = Soft, fontSize = 12.sp,
+            )
         }
 
         Card("Sensazioni") {

@@ -38,7 +38,7 @@ Ogni bicchiere che registri cade dall'alto e alza il livello. Inclina il telefon
 - Interfaccia in "liquid glass": bottoni e pannelli di vetro che deformano l'acqua dietro.
 - Dopo qualche secondo i comandi sfumano e resta solo l'acqua.
 
-**Come vuoi tu** (nelle Opzioni): vista automatica, sempre in piedi o sempre dall'alto; sensori di movimento accesi o spenti; vibrazione; comandi che si nascondono o restano.
+**Come vuoi tu** (nelle Opzioni): fluidità Risparmio (30 fps), Bilanciata (60 fps) o Massima (la frequenza del tuo schermo, fino a 120 Hz e oltre); vista automatica, sempre in piedi o sempre dall'alto; sensori di movimento accesi o spenti; vibrazione; comandi che si nascondono o restano.
 
 ## Installazione
 
@@ -55,6 +55,9 @@ Serve un telefono con **Android 7 o successivo**.
 Nessun account, nessuna pubblicità, nessun tracciamento. Quello che registri resta sul telefono (ed entra nel backup di Android, se lo usi). L'app si collega a Internet solo quando tocchi "Cerca aggiornamenti", e solo a GitHub.
 
 ## Novità
+
+### 0.1.6
+- Nuova opzione "Fluidità": Risparmio, Bilanciata (predefinita) o Massima.
 
 ### 0.1.5
 - Tieni premuto "Annulla" per svuotare in fretta.

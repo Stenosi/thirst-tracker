@@ -1,6 +1,7 @@
 package com.stenosi.thirsttracker.water
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.os.PowerManager
@@ -35,14 +36,45 @@ class WaterView(context: Context, input: SensorInput, val glass: GlassScene) : G
 
     override fun onResume() {
         super.onResume()
-        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        pacer.fps = if (power.isPowerSaveMode) 30 else 60
+        applyFluidity()
         pacer.start()
     }
 
     override fun onPause() {
         pacer.stop()
         super.onPause()
+    }
+
+    var fluidity = Fluidity.BALANCED
+        set(value) {
+            field = value
+            applyFluidity()
+        }
+
+    /** La frequenza più alta che lo schermo può dare. */
+    val screenHz: Float
+        get() {
+            val screen = display ?: return 60f
+            return screen.supportedModes.maxOf { it.refreshRate }
+        }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        applyFluidity()
+    }
+
+    private fun applyFluidity() {
+        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val fps = fluidity.framesPerSecond(screenHz, power.isPowerSaveMode)
+        pacer.fps = fps
+        // Per andare oltre i 60 bisogna chiederlo anche allo schermo.
+        (context as? Activity)?.window?.let { window ->
+            val wanted = if (fps > 60) screenHz else 0f
+            if (window.attributes.preferredRefreshRate != wanted) {
+                window.attributes = window.attributes.apply { preferredRefreshRate = wanted }
+            }
+        }
+        queueEvent { renderer.framesPerSecond = fps }
     }
 
     fun setBehaviour(mode: ViewMode, motion: Boolean) = queueEvent {
