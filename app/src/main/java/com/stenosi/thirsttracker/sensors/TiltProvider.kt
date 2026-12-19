@@ -21,7 +21,11 @@ class TiltProvider(context: Context) : SensorEventListener {
     private val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val filtered = floatArrayOf(0f, 9.81f, 0f)
 
+    /** A false i sensori non si accendono (e quelli accesi si spengono con [stop]). */
+    var enabled = true
+
     fun start() {
+        if (!enabled) return
         val needsRaw = gravity == null || linear == null
         listOfNotNull(gravity, linear, gyroscope, accelerometer.takeIf { needsRaw }).forEach {
             manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)

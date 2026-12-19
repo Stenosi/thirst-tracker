@@ -9,6 +9,10 @@ Priorità: resa semi 3D dei liquidi e prestazioni, poi il tracker.
 ## README e rilasci
 - `README.md` è la vetrina pubblica dell'app (in italiano, per chi la usa). **Ogni modifica che finisce in una release va riportata in tutti e due i README** (`README.md` italiano e `README.en.md` inglese): nella sezione "Novità" sempre, e in "Cosa fa", "Installazione", "Privacy" o nelle immagini (`docs/screenshots/`) quando cambiano. Anche le modifiche piccole.
 
+## Lingue
+- I testi stanno in `res/values/strings.xml` (inglese, predefinito) e `res/values-it/strings.xml` (italiano). **Ogni testo nuovo o modificato va aggiornato in tutte le lingue supportate**; un test (`everyLanguageHasTheSameTexts`) controlla che chiavi e segnaposto coincidano. Niente testi scritti direttamente nel codice.
+- La lingua si sceglie nelle Opzioni e si legge con `Language.wrap(context)`; numeri e date usano quella lingua. Le quantità passano da `UnitSystem` (lo storico resta sempre in ml).
+
 ## Regole dell'interfaccia
 - Gli slider scattano sempre sugli step (`steps`, con il valore già arrotondato): mai un cursore che si ferma a metà.
 - Le opzioni si salvano appena cambiano: niente tasto "Salva".
@@ -45,4 +49,4 @@ BUILD_NUMBER=<n+1> ./gradlew testReleaseUnitTest assembleRelease
 cp app/build/outputs/apk/release/app-release.apk thirst-tracker-0.1.<n+1>.apk
 gh release create v0.1.<n+1> thirst-tracker-0.1.<n+1>.apk --target <commit> --latest --notes "..."
 ```
-`<n>` è il numero dell'ultima release. La CI (`.github/workflows/release.yml`) compila e testa a ogni push; pubblica da sola solo se esistono i secret `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` (versioni da 0.1.101 in su; il passaggio alla nuova chiave richiede di disinstallare una volta l'app).
+`<n>` è il numero dell'ultima release. La chiave definitiva è sul PC di sviluppo, fuori dal repository, in `~/.android/thirst-tracker/` (`release.jks` e `keystore.properties`): si usa passando `KEYSTORE_FILE`, `KEYSTORE_PASSWORD` e `KEY_ALIAS` a Gradle. Non va mai nel repository né nei secret senza che l'utente lo chieda. Finché non si passa a quella, le release restano firmate con la chiave di debug. La CI (`.github/workflows/release.yml`) compila e testa a ogni push; pubblica da sola solo se esistono i secret `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` (versioni da 0.1.101 in su; il passaggio alla nuova chiave richiede di disinstallare una volta l'app).

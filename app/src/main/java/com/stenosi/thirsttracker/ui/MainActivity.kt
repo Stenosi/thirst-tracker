@@ -13,10 +13,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import com.stenosi.thirsttracker.sensors.TiltProvider
+import com.stenosi.thirsttracker.system.Language
 import com.stenosi.thirsttracker.water.GlassScene
 import com.stenosi.thirsttracker.water.WaterView
 
@@ -24,6 +27,10 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private lateinit var tilt: TiltProvider
     private lateinit var water: WaterView
+    private var resumed = false
+
+    /** Testi, numeri e date nella lingua scelta. */
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +38,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         tilt = TiltProvider(this)
         water = WaterView(this, tilt.input, GlassScene())
+
+        // Sensori accesi solo se servono: in Risparmio o con "Movimento" spento restano fermi.
+        lifecycleScope.launch {
+            viewModel.preferences.collect { p ->
+                if (p == null) return@collect
+                tilt.enabled = p.motion
+                if (resumed) if (p.motion) tilt.start() else tilt.stop()
+            }
+        }
 
         val colors = darkColorScheme(primary = Color(0xFF8BE0FF), onPrimary = Color(0xFF00243A))
         setContent {
@@ -47,6 +63,7 @@ class MainActivity : ComponentActivity() {
         val scale = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         water.setReducedMotion(scale == 0f)
         water.onResume()
+        resumed = true
         tilt.start()
         viewModel.refresh()
     }
@@ -69,11 +86,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         unregisterReceiver(powerChanges)
-        viewModel.left()
         super.onStop()
     }
 
     override fun onPause() {
+        resumed = false
         tilt.stop()
         water.onPause()
         super.onPause()

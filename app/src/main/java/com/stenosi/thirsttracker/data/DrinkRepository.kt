@@ -1,6 +1,7 @@
 package com.stenosi.thirsttracker.data
 
 import android.content.Context
+import android.content.res.Resources
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -12,6 +13,7 @@ import com.stenosi.thirsttracker.domain.AppPreferences
 import com.stenosi.thirsttracker.domain.Day
 import com.stenosi.thirsttracker.domain.Drink
 import com.stenosi.thirsttracker.domain.Tracker
+import com.stenosi.thirsttracker.domain.UnitSystem
 import com.stenosi.thirsttracker.system.DrinkWidget
 import com.stenosi.thirsttracker.water.Fluidity
 import com.stenosi.thirsttracker.water.ViewMode
@@ -35,6 +37,7 @@ class DrinkRepository(private val context: Context) {
     private val reminderKey = intPreferencesKey("reminder_hours")
     private val fluidityKey = stringPreferencesKey("fluidity")
     private val containersKey = booleanPreferencesKey("containers_3d")
+    private val unitsKey = stringPreferencesKey("units")
 
     // Chiavi della 0.1.1, che salvava solo il conteggio del giorno.
     private val oldDayKey = longPreferencesKey("day")
@@ -54,6 +57,7 @@ class DrinkRepository(private val context: Context) {
             prefs[reminderKey] = next.reminderHours
             prefs[fluidityKey] = next.fluidity.name
             prefs[containersKey] = next.containers3d
+            prefs[unitsKey] = next.units.name
         }
         DrinkWidget.refresh(context)
     }
@@ -66,6 +70,8 @@ class DrinkRepository(private val context: Context) {
         reminderHours = prefs[reminderKey] ?: 0,
         fluidity = Fluidity.entries.firstOrNull { it.name == prefs[fluidityKey] } ?: Fluidity.BALANCED,
         containers3d = prefs[containersKey] ?: true,
+        units = UnitSystem.entries.firstOrNull { it.name == prefs[unitsKey] }
+            ?: UnitSystem.forCountry(Resources.getSystem().configuration.locales[0].country),
     )
 
     suspend fun update(change: (Tracker) -> Tracker) {

@@ -63,12 +63,14 @@ fun PouringGlass(pours: Int, size: Dp, modifier: Modifier = Modifier) {
     var ready by remember(px) { mutableStateOf(0) }
     val level = remember { Animatable(1f) }
     LaunchedEffect(px) {
-        // Prima il bicchiere pieno, poi con calma gli altri livelli.
+        // Prima il bicchiere pieno; gli altri livelli dopo che l'app si è avviata, con calma,
+        // perché ognuno impegna la GPU che sta anche disegnando l'acqua.
         for (i in FRAMES downTo 0) {
+            if (i == FRAMES - 1) delay(2500)
             frames[i] = ContainerRenderer.render(Container.GLASS, i / FRAMES.toFloat(), px, px, GlassLook)
                 ?.asImageBitmap()
             ready++
-            delay(30)
+            delay(150)
         }
     }
     LaunchedEffect(pours) {

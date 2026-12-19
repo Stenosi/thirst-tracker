@@ -55,3 +55,8 @@ Da decidere: aggiungere in futuro un'opzione "mescola" che fa un colore unico.
 - Da parte: la lattina (già nello shader del design), per quando ci saranno altre bevande.
 - Più avanti, se si vuole: una vista con il recipiente a tutto schermo al posto dell'acqua.
 
+## Decisioni del 2026-12-19
+- La vista "recipiente a tutto schermo" in 3D non si fa: farebbe laggare troppo.
+- Il recipiente usato in ogni bevuta ora si salva (serve al bottone dell'ultima bottiglia e al dettaglio del giorno).
+- Ancora da fare: riordino delle Opzioni, lattina e altre bevande (per ultime), Wrapped (per ultimo).
+

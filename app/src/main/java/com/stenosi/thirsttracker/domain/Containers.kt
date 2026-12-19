@@ -38,6 +38,16 @@ data class Plan(val portions: List<Portion>, val rows: Int, val scale: Float, va
  */
 object ContainerPlanner {
     private const val MIN_SCALE = 3.4f
+
+    /**
+     * Oltre la bottiglia più grande si contano le bottiglie da 2 L già finite (il primo valore)
+     * e il resto, da 1 ml a 2 L, è quello che il widget disegna al centro.
+     */
+    fun split(ml: Int): Pair<Int, Int> {
+        if (ml <= 0) return 0 to 0
+        val finished = (ml - 1) / Container.BOTTLE_2000.ml
+        return finished to ml - finished * Container.BOTTLE_2000.ml
+    }
     private const val MAX_SCALE = 8f
 
     fun plan(ml: Int, glassMl: Int, widthDp: Float, heightDp: Float): Plan {

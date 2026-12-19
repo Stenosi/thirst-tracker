@@ -31,18 +31,20 @@ Every glass you log pours in from the top and raises the level. Tilt your phone 
 - Add a glass with one tap, or a 500 ml, 1, 1.5 or 2 L bottle: a quarter, half, three quarters or all of it.
 - 3D glass and bottles, to scale: the glass on the button empties as the water falls (can be turned off in Options).
 - The more you drink, the more drops fall.
-- Goal in glasses or millilitres.
-- Day streak, best streak, monthly calendar and day-by-day history.
+- Goal in glasses or by amount, in metric units (ml, litres) or imperial (US or UK fluid ounces and gallons).
+- Day streak, best streak, monthly calendar and day-by-day history: tap a day to see what you drank and when.
+- Export your history to a file and import it on another phone or after a reinstall.
 - Undo the last drink; press and hold to remove several.
 
 **Beyond the app**
 - Reminders every 1, 2 or 3 hours, daytime only and only while you are short of your goal.
-- Home screen widget showing what you drank in real glasses and bottles, picked to fit the widget size. Tap it to open the app.
+- Home screen widget showing what you drank in real glasses and bottles, picked to fit the widget size. Past 2 litres a small finished 2 L bottle appears in the top left (with ×N for more) and the centre starts over with the rest. Tap it to open the app.
 - Today's water as your live wallpaper: it only moves while you can see it.
+- The app is in Italian and English, defaulting to your phone's language, with a choice in Options.
 - "Liquid glass" interface: glass buttons and sheets that bend the water behind them.
 - After a few seconds the controls fade away and only the water remains.
 
-**Your way** (in Options): smoothness Saver (30 fps), Balanced (60 fps) or Max (your screen's refresh rate, 120 Hz and up); automatic, always upright or always top view; motion sensors on or off; vibration; auto-hiding controls.
+**Your way** (in Options): language and units; smoothness Saver (30 fps), Balanced (60 fps) or Max (your screen's refresh rate, 120 Hz and up); automatic, always upright or always top view; motion sensors on or off (in Saver they stay off and the water sits upright and still); vibration; auto-hiding controls.
 
 ## Install
 
@@ -56,9 +58,17 @@ You need a phone running **Android 7 or later**.
 
 ## Privacy
 
-No account, no ads, no tracking. What you log stays on your phone (and in your Android backup, if you use it). The app goes online only when you check for updates, and only to GitHub.
+No account, no ads, no tracking. What you log stays on your phone (unless you export the file) (and in your Android backup, if you use it). The app goes online only when you check for updates, and only to GitHub.
 
 ## What's new
+
+### 0.1.8
+- The app is also in English, with a language choice in Options (default: your phone's language).
+- Units: ml and litres, US ounces and gallons, UK ounces and gallons.
+- Tap a day in the calendar to see that day's drinks.
+- Export and import your data.
+- With Saver smoothness the sensors stay off and the water sits upright and still. With the phone in battery saver the app uses Saver; if you pick another smoothness, your choice stays until the phone leaves battery saver.
+- Widget: past 2 litres a small finished 2 L bottle appears with a count.
 
 ### 0.1.7
 - 3D containers: emptying glass on the button, four bottles in the sheet (330 ml removed), option to turn them off.

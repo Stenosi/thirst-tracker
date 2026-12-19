@@ -46,13 +46,15 @@ class DrinkWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(app) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(app, DrinkWidget::class.java))
             if (ids.isEmpty()) return
-            val tracker = DrinkRepository(app).tracker.first()
+            val repository = DrinkRepository(app)
+            val tracker = repository.tracker.first()
+            val units = repository.preferences.first().units
             val open = PendingIntent.getActivity(
                 app, 0, Intent(app, MainActivity::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             for (id in ids) {
-                val views = WidgetPainter.views(app, manager, id, tracker)
+                val views = WidgetPainter.views(app, manager, id, tracker, units)
                 views.setOnClickPendingIntent(R.id.widget_root, open)
                 manager.updateAppWidget(id, views)
             }

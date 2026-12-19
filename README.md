@@ -29,18 +29,20 @@ Ogni bicchiere che registri cade dall'alto e alza il livello. Inclina il telefon
 - Aggiungi un bicchiere con un tocco, oppure una bottiglia da 500 ml, 1, 1,5 o 2 L: un quarto, metà, tre quarti o tutta.
 - Bicchiere e bottiglie in 3D, in proporzione tra loro: il bicchiere sul bottone si svuota mentre l'acqua cade (si possono spegnere nelle Opzioni).
 - Più bevi, più gocce cadono.
-- Obiettivo in bicchieri o in millilitri.
-- Streak dei giorni di fila, record, calendario del mese e storico giorno per giorno.
+- Obiettivo in bicchieri o in quantità, con unità metriche (ml, litri) o anglosassoni (once e galloni USA o UK).
+- Streak dei giorni di fila, record, calendario del mese e storico giorno per giorno: toccando un giorno vedi cosa hai bevuto e a che ora.
+- Esporta lo storico in un file e importalo su un altro telefono o dopo una reinstallazione.
 - Annulla l'ultima bevuta se hai sbagliato; tieni premuto per toglierne più di una.
 
 **Intorno all'app**
 - Promemoria ogni 1, 2 o 3 ore, solo di giorno e solo finché manca qualcosa.
-- Widget per la schermata Home che mostra quanto hai bevuto in bicchieri e bottiglie veri, scelti in base alla grandezza del widget. Toccandolo si apre l'app.
+- Widget per la schermata Home che mostra quanto hai bevuto in bicchieri e bottiglie veri, scelti in base alla grandezza del widget. Dopo i 2 litri compare in alto a sinistra una piccola bottiglia da 2 L già finita (con ×N se sono di più) e al centro ricomincia il resto. Toccandolo si apre l'app.
 - L'acqua di oggi come sfondo animato del telefono: si muove solo quando la vedi.
+- App in italiano e in inglese, con la lingua del telefono come predefinita e una scelta nelle Opzioni.
 - Interfaccia in "liquid glass": bottoni e pannelli di vetro che deformano l'acqua dietro.
 - Dopo qualche secondo i comandi sfumano e resta solo l'acqua.
 
-**Come vuoi tu** (nelle Opzioni): fluidità Risparmio (30 fps), Bilanciata (60 fps) o Massima (la frequenza del tuo schermo, fino a 120 Hz e oltre); vista automatica, sempre in piedi o sempre dall'alto; sensori di movimento accesi o spenti; vibrazione; comandi che si nascondono o restano.
+**Come vuoi tu** (nelle Opzioni): lingua e unità di misura; fluidità Risparmio (30 fps), Bilanciata (60 fps) o Massima (la frequenza del tuo schermo, fino a 120 Hz e oltre); vista automatica, sempre in piedi o sempre dall'alto; sensori di movimento accesi o spenti (in Risparmio restano spenti e l'acqua sta dritta e ferma); vibrazione; comandi che si nascondono o restano.
 
 ## Installazione
 
@@ -54,9 +56,17 @@ Serve un telefono con **Android 7 o successivo**.
 
 ## Privacy
 
-Nessun account, nessuna pubblicità, nessun tracciamento. Quello che registri resta sul telefono (ed entra nel backup di Android, se lo usi). L'app si collega a Internet solo quando tocchi "Cerca aggiornamenti", e solo a GitHub.
+Nessun account, nessuna pubblicità, nessun tracciamento. Quello che registri resta sul telefono (a meno che tu non esporti il file) (ed entra nel backup di Android, se lo usi). L'app si collega a Internet solo quando tocchi "Cerca aggiornamenti", e solo a GitHub.
 
 ## Novità
+
+### 0.1.8
+- App anche in inglese, con scelta della lingua nelle Opzioni (predefinita: quella del telefono).
+- Unità di misura: ml e litri, once e galloni USA, once e galloni UK.
+- Toccando un giorno nel calendario vedi le bevute di quel giorno.
+- Esporta e importa i dati.
+- In fluidità Risparmio i sensori restano spenti e l'acqua sta dritta e ferma. Col telefono in risparmio energetico l'app va in Risparmio; se scegli un'altra fluidità, la tua scelta resta finché il telefono non esce dal risparmio.
+- Widget: oltre i 2 litri compare una piccola bottiglia da 2 L già finita, con il conto.
 
 ### 0.1.7
 - Recipienti 3D: bicchiere sul bottone che si svuota, quattro bottiglie nel pannello (via la 330 ml), opzione per spegnerli.

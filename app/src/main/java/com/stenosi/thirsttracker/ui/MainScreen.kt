@@ -41,7 +41,9 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -128,6 +130,8 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
 
         val tracker = state ?: return@Box
         val preferences = preferenceState ?: return@Box
+        val units = preferences.units
+        val locale = LocalConfiguration.current.locales[0]
         // Con un pannello aperto i comandi si fanno da parte.
         val aside by animateFloatAsState(
             if (panel == Panel.NONE || closing) 1f else 0f, tween(110), label = "controls",
@@ -156,7 +160,7 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
         ) {
             GlassButton(
                 "streak", { open(Panel.HISTORY) }, Modifier.height(50.dp),
-                visibility = controls, label = "Streak e storico",
+                visibility = controls, label = stringResource(R.string.history_button),
             ) {
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (tracker.reached) R.drawable.ic_flame_on else R.drawable.ic_flame)
@@ -166,7 +170,7 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
             }
             GlassButton(
                 "options", { open(Panel.SETTINGS) }, Modifier.size(50.dp),
-                visibility = controls, label = "Opzioni",
+                visibility = controls, label = stringResource(R.string.options),
             ) { Icon(R.drawable.ic_tune) }
         }
 
@@ -175,13 +179,21 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
                 .padding(top = 84.dp).then(soften).graphicsLayer { alpha = aside },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val headline = if (tracker.goalInMl) "${tracker.todayMl}" else "${glasses(tracker)} di ${tracker.goal}"
-            val detail = if (tracker.goalInMl) "di ${tracker.goalMl} ml" else "${tracker.todayMl} ml"
+            val headline = if (tracker.goalInMl) {
+                units.number(tracker.todayMl, locale)
+            } else {
+                stringResource(R.string.of_goal_glasses, glasses(tracker, locale), tracker.goal)
+            }
+            val detail = if (tracker.goalInMl) {
+                stringResource(R.string.of_amount, units.number(tracker.goalMl, locale) + " " + units.unit)
+            } else {
+                units.amount(tracker.todayMl, locale)
+            }
             Text(headline, color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.Light, style = textShadow)
             Text(detail, color = Color(0xFFCDEBFA), fontSize = 18.sp, style = textShadow)
             if (tracker.reached) {
                 Text(
-                    "Obiettivo raggiunto!",
+                    stringResource(R.string.goal_reached),
                     color = Color(0xFFB6FFE0), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     style = textShadow, modifier = Modifier.padding(top = 8.dp),
                 )
@@ -195,13 +207,14 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {
-            Action("Annulla", controls) {
+            val undoLabel = stringResource(R.string.undo)
+            Action(undoLabel, controls) {
                 GlassButton(
                     "undo", { tick(); viewModel.undo() }, Modifier.size(62.dp),
-                    enabled = tracker.todayMl > 0, visibility = controls, label = "Annulla", repeats = true,
+                    enabled = tracker.todayMl > 0, visibility = controls, label = undoLabel, repeats = true,
                 ) { Icon(R.drawable.ic_undo) }
             }
-            Action("Bicchiere · ${tracker.glassMl} ml", controls) {
+            Action(stringResource(R.string.glass_label, units.amount(tracker.glassMl, locale)), controls) {
                 GlassButton(
                     "add",
                     {
@@ -209,13 +222,13 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
                         add(tracker.glassMl, Container.GLASS)
                     },
                     Modifier.size(92.dp), radius = 46.dp,
-                    visibility = controls, label = "Aggiungi un bicchiere",
+                    visibility = controls, label = stringResource(R.string.add_glass_description),
                 ) { if (preferences.show3d) PouringGlass(pours, 78.dp) else Icon(R.drawable.ic_glass, 42) }
             }
-            Action("Altro", controls) {
+            Action(stringResource(R.string.more), controls) {
                 GlassButton(
                     "more", { open(Panel.ADD) }, Modifier.size(62.dp),
-                    visibility = controls, label = "Bottiglia o altra quantità",
+                    visibility = controls, label = stringResource(R.string.more_description),
                 ) {
                     if (preferences.show3d) {
                         ContainerImage(tracker.lastBottle(), 0.6f, 56.dp, 56.dp, ButtonBottleLook)
@@ -237,10 +250,10 @@ fun MainScreen(viewModel: MainViewModel, water: WaterView) {
         val closingNow = { closing = true }
         when (panel) {
             Panel.SETTINGS -> SettingsSheet(tracker, preferences, update, viewModel, closingNow, close)
-            Panel.ADD -> AddSheet(tracker, preferences.show3d, viewModel::glassSize, closingNow, close) { ml, c ->
+            Panel.ADD -> AddSheet(tracker, preferences, viewModel::glassSize, closingNow, close) { ml, c ->
                 add(ml, c)
             }
-            Panel.HISTORY -> HistorySheet(tracker, closingNow, close)
+            Panel.HISTORY -> HistorySheet(tracker, units, closingNow, close)
             Panel.NONE -> Unit
         }
     }
@@ -263,8 +276,8 @@ private fun Icon(id: Int, size: Int = 24) {
     Image(painterResource(id), contentDescription = null, modifier = Modifier.size(size.dp))
 }
 
-private fun glasses(tracker: Tracker): String {
+private fun glasses(tracker: Tracker, locale: Locale): String {
     if (tracker.todayMl % tracker.glassMl == 0) return "${tracker.todayMl / tracker.glassMl}"
     // Per difetto: l'obiettivo deve comparire solo quando è davvero raggiunto.
-    return String.format(Locale.ITALY, "%.1f", (tracker.todayMl * 10 / tracker.glassMl) / 10f)
+    return String.format(locale, "%.1f", (tracker.todayMl * 10 / tracker.glassMl) / 10f)
 }

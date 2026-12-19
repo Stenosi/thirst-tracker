@@ -1,16 +1,20 @@
 package com.stenosi.thirsttracker
 
 import com.stenosi.thirsttracker.domain.AppPreferences
+import com.stenosi.thirsttracker.domain.Backup
 import com.stenosi.thirsttracker.domain.Container
 import com.stenosi.thirsttracker.domain.ContainerPlanner
 import com.stenosi.thirsttracker.domain.Day
 import com.stenosi.thirsttracker.domain.Drink
 import com.stenosi.thirsttracker.domain.Tracker
+import com.stenosi.thirsttracker.domain.UnitSystem
 import com.stenosi.thirsttracker.water.Fluidity
 import com.stenosi.thirsttracker.water.LevelSolver
 import com.stenosi.thirsttracker.water.Particles
 import com.stenosi.thirsttracker.water.ViewMode
 import com.stenosi.thirsttracker.water.WaterSimulation
+import java.io.File
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -217,6 +221,13 @@ class WaterTest {
         assertEquals(Fluidity.SAVER, mine.inEffect(phoneSaving = true, chosenNow = false).fluidity)
         assertTrue(!mine.inEffect(phoneSaving = true, chosenNow = false).show3d)
         assertEquals(Fluidity.MAX, mine.inEffect(phoneSaving = true, chosenNow = true).fluidity)
+        // In Risparmio: niente sensori e vista dritta.
+        val saving = AppPreferences(fluidity = Fluidity.BALANCED, motion = true, view = ViewMode.AUTO)
+            .inEffect(phoneSaving = true, chosenNow = false)
+        assertTrue(!saving.motion && saving.view == ViewMode.UPRIGHT)
+        val chosen = AppPreferences(fluidity = Fluidity.BALANCED, motion = true, view = ViewMode.AUTO)
+            .inEffect(phoneSaving = true, chosenNow = true)
+        assertTrue(chosen.motion && chosen.view == ViewMode.AUTO)
         assertEquals(Fluidity.MAX, mine.inEffect(phoneSaving = false, chosenNow = false).fluidity)
     }
 
@@ -257,7 +268,6 @@ class WaterTest {
 
         assertEquals(listOf(Container.BOTTLE_500), names(500, 340f, 200f))
         assertEquals(listOf(Container.BOTTLE_1000), names(1000, 340f, 200f))
-        assertEquals(listOf(Container.BOTTLE_2000, Container.BOTTLE_1500), names(3500, 340f, 200f))
         val oneAndABit = ContainerPlanner.plan(1300, 250, 340f, 200f).portions.single()
         assertEquals(Container.BOTTLE_1500, oneAndABit.container)
         assertEquals(1300f / 1500f, oneAndABit.fill, 0.001f)
@@ -268,6 +278,13 @@ class WaterTest {
         val tiny = ContainerPlanner.plan(3000, 250, 70f, 50f)
         assertTrue(tiny.times > 1 && tiny.portions.size <= 2)
         assertEquals(0f, ContainerPlanner.plan(0, 250, 340f, 200f).portions.single().fill, 0f)
+        // Oltre i 2 L: le bottiglie da 2 L finite si contano a parte, al centro il resto.
+        assertEquals(0 to 1300, ContainerPlanner.split(1300))
+        assertEquals(0 to 2000, ContainerPlanner.split(2000))
+        assertEquals(1 to 300, ContainerPlanner.split(2300))
+        assertEquals(1 to 2000, ContainerPlanner.split(4000))
+        assertEquals(2 to 1500, ContainerPlanner.split(5500))
+        assertEquals(listOf(Container.BOTTLE_1500), names(ContainerPlanner.split(3500).second, 340f, 200f))
     }
 
     @Test
@@ -276,6 +293,45 @@ class WaterTest {
         assertEquals(listOf("g", "b1000", ""), tracker.days.getValue(10).drinks.map { it.container })
         assertEquals(tracker.days, Tracker.decodeHistory(tracker.encodeHistory()))
         assertEquals(Container.BOTTLE_1000, tracker.lastBottle())
+    }
+
+    @Test
+    fun unitsFormatAndStepOnRoundNumbers() {
+        assertEquals("1250 ml", UnitSystem.METRIC.amount(1250, Locale.ITALY))
+        assertEquals("1,5 L", UnitSystem.METRIC.size(1500, Locale.ITALY))
+        assertEquals("8.5 fl oz", UnitSystem.US.amount(250, Locale.US))
+        assertEquals("1 gal", UnitSystem.US.amount(3785, Locale.US))
+        assertEquals(2100, UnitSystem.METRIC.stepGoal(2000, 1))
+        assertEquals(1900, UnitSystem.METRIC.stepGoal(2000, -1))
+        var ml = 2000
+        repeat(5) { ml = UnitSystem.US.stepGoal(ml, 1) }
+        assertEquals("84 fl oz", UnitSystem.US.amount(ml, Locale.US))
+        assertEquals("9 fl oz", UnitSystem.US.amount(UnitSystem.US.stepGlass(250, 1), Locale.US))
+        assertEquals(UnitSystem.UK, UnitSystem.forCountry("gb"))
+        assertEquals(UnitSystem.METRIC, UnitSystem.forCountry("IT"))
+    }
+
+    @Test
+    fun backupRestoresHistoryIntoAFreshInstall() {
+        val old = Tracker(today = 10).withSettings(goal = 6, glassMl = 300).add(300, 500, Container.GLASS)
+        val restored = Backup.restore(Tracker(today = 12), Backup.encode(old).replace("\n", "\r\n"))!!
+        assertEquals(old.days, restored.days)
+        assertEquals(6, restored.goal)
+        assertEquals(300, restored.glassMl)
+        assertEquals(null, Backup.restore(Tracker(today = 12), "altro file"))
+    }
+
+    @Test
+    fun everyLanguageHasTheSameTexts() {
+        fun keys(folder: String): Map<String, List<String>> {
+            val xml = File("src/main/res/$folder/strings.xml").readText()
+            return Regex("<string name=\"([^\"]+)\">(.*?)</string>").findAll(xml).associate { match ->
+                match.groupValues[1] to Regex("%\\d\\$[sd]").findAll(match.groupValues[2]).map { it.value }.sorted().toList()
+            }
+        }
+        val english = keys("values")
+        assertTrue(english.size > 80)
+        assertEquals(english, keys("values-it"))
     }
 }
 

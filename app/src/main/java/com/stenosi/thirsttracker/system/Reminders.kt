@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.SystemClock
 import com.stenosi.thirsttracker.R
 import com.stenosi.thirsttracker.data.DrinkRepository
+import com.stenosi.thirsttracker.domain.UnitSystem
 import com.stenosi.thirsttracker.ui.MainActivity
 import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
@@ -40,12 +41,14 @@ object Reminders {
         )
     }
 
-    fun show(context: Context, drunk: Int, goal: Int) {
+    fun show(context: Context, drunk: Int, goal: Int, units: UnitSystem) {
+        val texts = Language.wrap(context)
+        val locale = Language.locale(context)
         if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) !in 9..21) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Promemoria", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL, texts.getString(R.string.reminders), NotificationManager.IMPORTANCE_DEFAULT),
             )
             Notification.Builder(context, CHANNEL)
         } else {
@@ -57,8 +60,10 @@ object Reminders {
         manager.notify(
             1,
             builder.setSmallIcon(R.drawable.ic_stat_drop)
-                .setContentTitle("Un sorso d'acqua?")
-                .setContentText("Oggi sei a $drunk ml su $goal.")
+                .setContentTitle(texts.getString(R.string.notification_title))
+                .setContentText(
+                    texts.getString(R.string.notification_text, units.amount(drunk, locale), units.amount(goal, locale)),
+                )
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),
@@ -78,7 +83,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     Reminders.schedule(app, repository.preferences.first().reminderHours)
                 } else {
                     val tracker = repository.tracker.first()
-                    if (!tracker.reached) Reminders.show(app, tracker.todayMl, tracker.goalMl)
+                    if (!tracker.reached) Reminders.show(app, tracker.todayMl, tracker.goalMl, repository.preferences.first().units)
                 }
             } finally {
                 pending.finish()

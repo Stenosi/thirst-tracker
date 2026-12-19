@@ -1,6 +1,7 @@
 package com.stenosi.thirsttracker.ui
 
 import android.Manifest
+import android.app.Activity
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -10,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
@@ -35,7 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +54,9 @@ import androidx.compose.ui.unit.sp
 import com.stenosi.thirsttracker.R
 import com.stenosi.thirsttracker.domain.AppPreferences
 import com.stenosi.thirsttracker.domain.Container
+import com.stenosi.thirsttracker.domain.Day
+import com.stenosi.thirsttracker.domain.UnitSystem
+import com.stenosi.thirsttracker.system.Language
 import com.stenosi.thirsttracker.domain.Tracker
 import com.stenosi.thirsttracker.system.DrinkWidget
 import com.stenosi.thirsttracker.system.WaterWallpaper
@@ -78,12 +90,21 @@ fun SettingsSheet(
     var glasses by remember { mutableIntStateOf(tracker.goal) }
     var millilitres by remember { mutableIntStateOf(tracker.targetMl) }
     var inMl by remember { mutableStateOf(tracker.goalInMl) }
+    val units = preferences.units
+    val locale = LocalConfiguration.current.locales[0]
+    val data by viewModel.dataMessage.collectAsStateWithLifecycle()
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) viewModel.exportData(uri)
+    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importData(uri)
+    }
     val context = LocalContext.current
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    Sheet("Opzioni", onClosing, onClosed) {
-        Card("Obiettivo del giorno") {
-            Segmented(listOf("Bicchieri", "Millilitri"), if (inMl) 1 else 0) {
+    Sheet(stringResource(R.string.options), onClosing, onClosed) {
+        Card(stringResource(R.string.daily_goal)) {
+            Segmented(listOf(stringResource(R.string.glasses), stringResource(R.string.volume)), if (inMl) 1 else 0) {
                 inMl = it == 1
                 viewModel.goalInMillilitres(inMl)
             }
@@ -92,78 +113,107 @@ fun SettingsSheet(
                     millilitres = value.coerceIn(100, 8000)
                     viewModel.goalMillilitres(millilitres)
                 }
-                Stepper("$millilitres ml", { set((millilitres - 1) / 100 * 100) }, { set(millilitres / 100 * 100 + 100) })
+                Stepper(
+                    units.amount(millilitres, locale),
+                    { set(units.stepGoal(millilitres, -1)) }, { set(units.stepGoal(millilitres, 1)) },
+                )
             } else {
                 fun set(value: Int) {
                     glasses = value.coerceIn(1, 30)
                     viewModel.goalGlasses(glasses)
                 }
-                Stepper("$glasses bicchieri", { set(glasses - 1) }, { set(glasses + 1) })
+                Stepper(
+                    pluralStringResource(R.plurals.glass_count, glasses, glasses),
+                    { set(glasses - 1) }, { set(glasses + 1) },
+                )
                 Text(
-                    "Con bicchieri da ${tracker.glassMl} ml: ${liters(glasses * tracker.glassMl)} al giorno",
+                    stringResource(
+                        R.string.glasses_per_day,
+                        units.amount(tracker.glassMl, locale), units.size(glasses * tracker.glassMl, locale),
+                    ),
                     color = Soft, fontSize = 12.sp,
                 )
             }
         }
 
-        Card("Visualizzazione") {
-            Segmented(listOf("Automatica", "In piedi", "Sul tavolo"), preferences.view.ordinal) { index ->
-                viewModel.configure { it.copy(view = ViewMode.entries[index]) }
+        Card(stringResource(R.string.units)) {
+            Segmented(
+                listOf(R.string.units_metric, R.string.units_us, R.string.units_uk).map { stringResource(it) },
+                units.ordinal,
+            ) { index -> viewModel.configure { it.copy(units = UnitSystem.entries[index]) } }
+        }
+
+        Card(stringResource(R.string.language)) {
+            Segmented(
+                listOf(stringResource(R.string.language_system), "Italiano", "English"),
+                Language.choices.indexOf(Language.chosen(context)).coerceAtLeast(0),
+            ) { index ->
+                Language.choose(context, Language.choices[index])
+                DrinkWidget.refresh(context)
+                (context as? Activity)?.recreate()
             }
-            Toggle("Movimento", preferences.motion, "Accelerometro e giroscopio") { on ->
-                viewModel.configure { it.copy(motion = on) }
+        }
+
+        Card(stringResource(R.string.display)) {
+            val saving = preferences.fluidity == Fluidity.SAVER
+            if (saving) Text(stringResource(R.string.display_saver), color = Soft, fontSize = 12.sp)
+            Segmented(listOf(R.string.view_auto, R.string.view_upright, R.string.view_flat).map { stringResource(it) }, preferences.view.ordinal) { index ->
+                if (!saving) viewModel.configure { it.copy(view = ViewMode.entries[index]) }
             }
-            Toggle("Nascondi i comandi", preferences.autoHide, "Dopo qualche secondo resta solo l'acqua") { on ->
+            Toggle(stringResource(R.string.motion), preferences.motion, stringResource(R.string.motion_detail)) { on ->
+                if (!saving) viewModel.configure { it.copy(motion = on) }
+            }
+            Toggle(stringResource(R.string.auto_hide), preferences.autoHide, stringResource(R.string.auto_hide_detail)) { on ->
                 viewModel.configure { it.copy(autoHide = on) }
             }
         }
 
-        Card("Fluidità") {
+        Card(stringResource(R.string.smoothness)) {
             val screenHz = LocalView.current.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 60f
-            Segmented(listOf("Risparmio", "Bilanciata", "Massima"), preferences.fluidity.ordinal) { index ->
+            Segmented(listOf(R.string.saver, R.string.balanced, R.string.maximum).map { stringResource(it) }, preferences.fluidity.ordinal) { index ->
                 viewModel.chooseFluidity(Fluidity.entries[index])
             }
             Text(
                 when (preferences.fluidity) {
-                    Fluidity.SAVER -> "30 fotogrammi al secondo: il consumo più basso."
-                    Fluidity.BALANCED -> "60 fotogrammi al secondo."
+                    Fluidity.SAVER -> stringResource(R.string.saver_detail)
+                    Fluidity.BALANCED -> stringResource(R.string.balanced_detail)
                     Fluidity.MAX -> if (screenHz > 61f) {
-                        "${screenHz.roundToInt()} fotogrammi al secondo, come il tuo schermo. Consuma di più."
+                        stringResource(R.string.max_detail, screenHz.roundToInt())
                     } else {
-                        "Il tuo schermo arriva a 60: non cambia nulla rispetto a Bilanciata."
+                        stringResource(R.string.max_same)
                     }
                 },
                 color = Soft, fontSize = 12.sp,
             )
         }
 
-        Card("Recipienti") {
+        Card(stringResource(R.string.containers)) {
             val saver = preferences.fluidity == Fluidity.SAVER
             Toggle(
-                "Recipienti 3D", preferences.show3d,
-                if (saver) "Spenti con la fluidità Risparmio" else "Bicchiere e bottiglie veri; spenti mostra le icone",
+                stringResource(R.string.containers_3d), preferences.show3d,
+                stringResource(if (saver) R.string.containers_saver else R.string.containers_detail),
             ) { on ->
                 if (!saver) viewModel.configure { it.copy(containers3d = on) }
             }
         }
 
-        Card("Sensazioni") {
-            Toggle("Vibrazione", preferences.haptics, "Ai tocchi e quando l'onda sbatte") { on ->
+        Card(stringResource(R.string.feel)) {
+            Toggle(stringResource(R.string.vibration), preferences.haptics, stringResource(R.string.vibration_detail)) { on ->
                 viewModel.configure { it.copy(haptics = on) }
             }
         }
 
-        Card("Promemoria") {
+        Card(stringResource(R.string.reminders)) {
             val hours = listOf(0, 1, 2, 3)
             val selected = hours.indexOf(preferences.reminderHours).coerceAtLeast(0)
-            Segmented(listOf("No", "1 ora", "2 ore", "3 ore"), selected) { i ->
+            Segmented(listOf(R.string.off, R.string.hours_1, R.string.hours_2, R.string.hours_3).map { stringResource(it) }, selected) { i ->
                 if (i > 0 && Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 viewModel.configure { it.copy(reminderHours = hours[i]) }
             }
-            Text("Tra le 9 e le 22, finché non raggiungi l'obiettivo.", color = Soft, fontSize = 12.sp)
+            Text(stringResource(R.string.reminders_detail), color = Soft, fontSize = 12.sp)
         }
 
-        Card("Fuori dall'app") {
+        Card(stringResource(R.string.outside)) {
             FillButton(
                 {
                     context.startActivity(
@@ -174,31 +224,42 @@ fun SettingsSheet(
                     )
                 },
                 Modifier.fillMaxWidth().height(46.dp),
-            ) { Text("Usa l'acqua come sfondo", color = Color.White) }
+            ) { Text(stringResource(R.string.use_wallpaper), color = Color.White) }
             val widgets = AppWidgetManager.getInstance(context)
             if (Build.VERSION.SDK_INT >= 26 && widgets.isRequestPinAppWidgetSupported) {
                 FillButton(
                     { widgets.requestPinAppWidget(ComponentName(context, DrinkWidget::class.java), null, null) },
                     Modifier.fillMaxWidth().height(46.dp),
-                ) { Text("Aggiungi il widget alla Home", color = Color.White) }
+                ) { Text(stringResource(R.string.add_widget), color = Color.White) }
             }
         }
 
-        Card(update.message ?: "Versione ${update.version}") {
+        Card(stringResource(R.string.data)) {
+            Text(stringResource(data ?: R.string.data_detail), color = Soft, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FillButton({ export.launch("thirst-tracker-backup.txt") }, Modifier.weight(1f).height(46.dp)) {
+                    Text(stringResource(R.string.export), color = Color.White)
+                }
+                FillButton({ import.launch(arrayOf("text/*", "application/octet-stream")) }, Modifier.weight(1f).height(46.dp)) {
+                    Text(stringResource(R.string.import_data), color = Color.White)
+                }
+            }
+        }
+
+        val status = update.message?.let { stringResource(it, update.detail) }
+        Card(status ?: stringResource(R.string.version, update.version)) {
             FillButton(viewModel::checkForUpdate, Modifier.fillMaxWidth().height(46.dp), enabled = !update.busy) {
-                Text("Cerca aggiornamenti", color = Color.White)
+                Text(stringResource(R.string.check_updates), color = Color.White)
             }
         }
     }
 }
 
-private val quarters = listOf("¼", "½", "¾", "Tutta")
-
 /** "Cosa hai bevuto?": un bicchiere, oppure una bottiglia intera o a quarti. */
 @Composable
 fun AddSheet(
     tracker: Tracker,
-    show3d: Boolean,
+    preferences: AppPreferences,
     onGlassSize: (Int) -> Unit,
     onClosing: () -> Unit,
     onClosed: () -> Unit,
@@ -208,12 +269,16 @@ fun AddSheet(
     var glass by remember { mutableIntStateOf(tracker.glassMl) }
     var bottle by remember { mutableStateOf(tracker.lastBottle()) }
     var quarter by remember { mutableIntStateOf(2) }
+    val show3d = preferences.show3d
+    val units = preferences.units
+    val locale = LocalConfiguration.current.locales[0]
+    val quarters = listOf("¼", "½", "¾", stringResource(R.string.whole))
 
-    Sheet("Cosa hai bevuto?", onClosing, onClosed) { close ->
+    Sheet(stringResource(R.string.what_drank), onClosing, onClosed) { close ->
         Spacer(Modifier.height(8.dp))
-        Segmented(listOf("Bicchiere", "Bottiglia"), tab) { tab = it }
+        Segmented(listOf(stringResource(R.string.glass), stringResource(R.string.bottle)), tab) { tab = it }
         if (tab == 0) {
-            Card("Quanto tiene il tuo bicchiere") {
+            Card(stringResource(R.string.your_glass)) {
                 if (show3d) {
                     ContainerImage(
                         Container.GLASS, 1f, 110.dp, 110.dp, GlassLook,
@@ -229,17 +294,17 @@ fun AddSheet(
                     glass = value.coerceIn(50, 1000)
                     onGlassSize(glass)
                 }
-                Stepper("$glass ml", { set(glass - 10) }, { set(glass + 10) })
+                Stepper(units.amount(glass, locale), { set(units.stepGlass(glass, -1)) }, { set(units.stepGlass(glass, 1)) })
             }
-            Confirm("Aggiungi un bicchiere") {
+            Confirm(stringResource(R.string.add_one_glass)) {
                 onAdd(glass, Container.GLASS)
                 close()
             }
         } else {
-            Card("Quale bottiglia") {
+            Card(stringResource(R.string.which_bottle)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Container.bottles.forEach { b ->
-                        val name = if (b.ml < 1000) "${b.ml} ml" else liters(b.ml)
+                        val name = units.size(b.ml, locale)
                         FillButton(
                             { bottle = b }, Modifier.weight(1f).height(if (show3d) 156.dp else 44.dp),
                             shape = RoundedCornerShape(18.dp), selected = b == bottle,
@@ -250,13 +315,13 @@ fun AddSheet(
                                     val left = if (b == bottle) 1f - quarter / 4f else 1f
                                     ContainerImage(b, left, 64.dp, 128.dp, PanelBottleLook)
                                 }
-                                Text(name, color = Color.White, fontSize = 13.sp)
+                                Text(name, color = Color.White, fontSize = if (units == UnitSystem.METRIC) 13.sp else 11.sp, maxLines = 1)
                             }
                         }
                     }
                 }
             }
-            Card("Quanta ne hai bevuta") {
+            Card(stringResource(R.string.how_much)) {
                 Slider(
                     value = quarter.toFloat(),
                     onValueChange = { quarter = it.roundToInt() },
@@ -277,7 +342,7 @@ fun AddSheet(
                 }
             }
             val ml = bottle.ml * quarter / 4
-            Confirm("Aggiungi $ml ml") {
+            Confirm(stringResource(R.string.add_amount, units.amount(ml, locale))) {
                 onAdd(ml, bottle)
                 close()
             }
@@ -286,24 +351,33 @@ fun AddSheet(
 }
 
 @Composable
-fun HistorySheet(tracker: Tracker, onClosing: () -> Unit, onClosed: () -> Unit) {
-    val date = remember { dayFormat("EEE d MMM") }
-    val month = remember { dayFormat("MMMM yyyy") }
-    Sheet("Il tuo storico", onClosing, onClosed) {
+fun HistorySheet(tracker: Tracker, units: UnitSystem, onClosing: () -> Unit, onClosed: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(locale) { dayFormat("EEE d MMM", locale) }
+    val month = remember(locale) { dayFormat("MMMM yyyy", locale) }
+    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
+    Sheet(stringResource(R.string.your_history), onClosing, onClosed) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Stat("${tracker.streak()}", "giorni di fila", Modifier.weight(1f))
-            Stat("${tracker.bestStreak()}", "record", Modifier.weight(1f))
-            Stat("${tracker.days.values.count { it.reached }}", "obiettivi", Modifier.weight(1f))
+            Stat("${tracker.streak()}", stringResource(R.string.days_in_row), Modifier.weight(1f))
+            Stat("${tracker.bestStreak()}", stringResource(R.string.record), Modifier.weight(1f))
+            Stat("${tracker.days.values.count { it.reached }}", stringResource(R.string.goals), Modifier.weight(1f))
         }
-        Card(month(tracker.today)) { MonthCalendar(tracker) }
+        Card(month(tracker.today)) {
+            MonthCalendar(tracker, locale, selected) { selected = if (selected == it) null else it }
+        }
+        selected?.let { DayDetail(tracker.days[it], date(it), units, locale) }
         val past = tracker.days.values.sortedByDescending { it.day }
-        Card("Giorno per giorno") {
-            if (past.isEmpty()) Text("Ancora niente: il primo bicchiere comparirà qui.", color = Soft)
+        Card(stringResource(R.string.day_by_day)) {
+            if (past.isEmpty()) Text(stringResource(R.string.nothing_yet), color = Soft)
             past.take(90).forEach {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { selected = it.day },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Text(date(it.day), color = Color.White)
                     Text(
-                        "${it.totalMl} / ${it.goalMl} ml" + if (it.reached) "  ✓" else "",
+                        "${units.amount(it.totalMl, locale)} / ${units.amount(it.goalMl, locale)}" +
+                            if (it.reached) "  ✓" else "",
                         color = if (it.reached) Color(0xFF9FF5D0) else Soft,
                     )
                 }
@@ -312,9 +386,39 @@ fun HistorySheet(tracker: Tracker, onClosing: () -> Unit, onClosed: () -> Unit) 
     }
 }
 
+/** Le bevute di un giorno: a che ora, con cosa, quanto. */
+@Composable
+private fun DayDetail(day: Day?, title: String, units: UnitSystem, locale: Locale) {
+    Card(title) {
+        if (day == null) {
+            Text(stringResource(R.string.nothing_that_day), color = Soft)
+            return@Card
+        }
+        day.drinks.forEach { drink ->
+            val container = Container.of(drink.container)
+            val name = when (container) {
+                null -> stringResource(R.string.drink_other)
+                Container.GLASS -> stringResource(R.string.glass)
+                else -> stringResource(R.string.drink_bottle, units.size(container.ml, locale))
+            }
+            // Le bevute più vecchie non hanno l'ora.
+            val time = if (drink.minute > 0) String.format(locale, "%02d:%02d", drink.minute / 60, drink.minute % 60) else "—"
+            Row(Modifier.fillMaxWidth()) {
+                Text(time, color = Soft, modifier = Modifier.width(56.dp))
+                Text(name, color = Color.White, modifier = Modifier.weight(1f))
+                Text(units.amount(drink.ml, locale), color = Color.White)
+            }
+        }
+        Text(
+            "${units.amount(day.totalMl, locale)} / ${units.amount(day.goalMl, locale)}",
+            color = if (day.reached) Color(0xFF9FF5D0) else Soft, fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
 /** Il mese in corso: cerchio pieno se l'obiettivo è raggiunto, velato in proporzione se no. */
 @Composable
-private fun MonthCalendar(tracker: Tracker) {
+private fun MonthCalendar(tracker: Tracker, locale: Locale, selected: Long?, onSelect: (Long) -> Unit) {
     val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
     calendar.timeInMillis = tracker.today * 86_400_000L
     val dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH)
@@ -325,8 +429,10 @@ private fun MonthCalendar(tracker: Tracker) {
     val lead = (calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7
 
     Row(Modifier.fillMaxWidth()) {
-        listOf("L", "M", "M", "G", "V", "S", "D").forEach {
-            Text(it, color = Soft, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        val initial = dayFormat("EEEEE", locale)
+        // Il giorno 4 dell'epoca era un lunedì.
+        (4L..10L).forEach {
+            Text(initial(it).uppercase(), color = Soft, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
         }
     }
     for (week in 0 until (lead + length + 6) / 7) {
@@ -342,8 +448,11 @@ private fun MonthCalendar(tracker: Tracker) {
                             done > 0f -> Color(0xFF2FB6F0).copy(alpha = 0.15f + done * 0.4f)
                             else -> Color.Transparent
                         }
+                        val day = first + number - 1
                         Box(
-                            Modifier.size(34.dp).clip(CircleShape).background(fill),
+                            Modifier.size(34.dp).clip(CircleShape).background(fill)
+                                .border(2.dp, if (day == selected) Color.White else Color.Transparent, CircleShape)
+                                .clickable(enabled = number <= dayOfMonth) { onSelect(day) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -370,11 +479,8 @@ private fun Stat(value: String, label: String, modifier: Modifier) {
     }
 }
 
-private fun dayFormat(pattern: String): (Long) -> String {
-    val format = SimpleDateFormat(pattern, Locale.ITALY)
+private fun dayFormat(pattern: String, locale: Locale): (Long) -> String {
+    val format = SimpleDateFormat(pattern, locale)
     format.timeZone = TimeZone.getTimeZone("UTC")
     return { day -> format.format(Date(day * 86_400_000L)) }
 }
-
-fun liters(ml: Int): String =
-    String.format(Locale.ITALY, "%.2f", ml / 1000f).trimEnd('0').trimEnd(',') + " L"
