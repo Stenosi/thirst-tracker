@@ -278,13 +278,18 @@ class WaterTest {
         val tiny = ContainerPlanner.plan(3000, 250, 70f, 50f)
         assertTrue(tiny.times > 1 && tiny.portions.size <= 2)
         assertEquals(0f, ContainerPlanner.plan(0, 250, 340f, 200f).portions.single().fill, 0f)
-        // Oltre i 2 L: le bottiglie da 2 L finite si contano a parte, al centro il resto.
-        assertEquals(0 to 1300, ContainerPlanner.split(1300))
-        assertEquals(0 to 2000, ContainerPlanner.split(2000))
-        assertEquals(1 to 300, ContainerPlanner.split(2300))
-        assertEquals(1 to 2000, ContainerPlanner.split(4000))
-        assertEquals(2 to 1500, ContainerPlanner.split(5500))
-        assertEquals(listOf(Container.BOTTLE_1500), names(ContainerPlanner.split(3500).second, 340f, 200f))
+        // La bottiglia piccola in alto è la più grande che sta nell'obiettivo, per difetto.
+        assertEquals(Container.BOTTLE_1000, ContainerPlanner.unitFor(1100))
+        assertEquals(Container.BOTTLE_2000, ContainerPlanner.unitFor(2000))
+        assertEquals(Container.BOTTLE_2000, ContainerPlanner.unitFor(5000))
+        assertEquals(Container.BOTTLE_500, ContainerPlanner.unitFor(500))
+        assertEquals(Container.GLASS, ContainerPlanner.unitFor(400))
+        // Quante ne hai finite e cosa resta nella corrente.
+        assertEquals(0 to 1300, ContainerPlanner.split(1300, 2000))
+        assertEquals(0 to 1000, ContainerPlanner.split(1000, 1000))
+        assertEquals(1 to 300, ContainerPlanner.split(1300, 1000))
+        assertEquals(1 to 1000, ContainerPlanner.split(2000, 1000))
+        assertEquals(2 to 1500, ContainerPlanner.split(5500, 2000))
     }
 
     @Test

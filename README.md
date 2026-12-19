@@ -36,7 +36,7 @@ Ogni bicchiere che registri cade dall'alto e alza il livello. Inclina il telefon
 
 **Intorno all'app**
 - Promemoria ogni 1, 2 o 3 ore, solo di giorno e solo finché manca qualcosa.
-- Widget per la schermata Home che mostra quanto hai bevuto in bicchieri e bottiglie veri, scelti in base alla grandezza del widget. Dopo i 2 litri compare in alto a sinistra una piccola bottiglia da 2 L già finita (con ×N se sono di più) e al centro ricomincia il resto. Toccandolo si apre l'app.
+- Widget per la schermata Home che mostra quanto hai bevuto in bicchieri e bottiglie veri, scelti in base alla grandezza del widget. In alto a sinistra compare una piccola bottiglia, la più grande che sta nel tuo obiettivo, quando l'hai già finita (con ×N se più volte), e una spunta quando l'obiettivo è raggiunto; al centro ricomincia il resto. Toccandolo si apre l'app.
 - L'acqua di oggi come sfondo animato del telefono: si muove solo quando la vedi.
 - App in italiano e in inglese, con la lingua del telefono come predefinita e una scelta nelle Opzioni.
 - Interfaccia in "liquid glass": bottoni e pannelli di vetro che deformano l'acqua dietro.
@@ -59,6 +59,9 @@ Serve un telefono con **Android 7 o successivo**.
 Nessun account, nessuna pubblicità, nessun tracciamento. Quello che registri resta sul telefono (a meno che tu non esporti il file) (ed entra nel backup di Android, se lo usi). L'app si collega a Internet solo quando tocchi "Cerca aggiornamenti", e solo a GitHub.
 
 ## Novità
+
+### 0.1.9
+- Widget: la bottiglia piccola in alto a sinistra è quella più vicina al tuo obiettivo (per difetto) e compare una spunta quando lo raggiungi.
 
 ### 0.1.8
 - App anche in inglese, con scelta della lingua nelle Opzioni (predefinita: quella del telefono).

@@ -33,9 +33,13 @@ internal object WidgetPainter {
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).takeIf { it > 0 } ?: 110
         val low = height < 140
         // Basso: figura a sinistra e testo a destra. Alto: figura sopra e testo sotto.
-        val (finished, rest) = ContainerPlanner.split(tracker.todayMl)
-        // Se hai già finito delle bottiglie da 2 L, a sinistra ne resta una piccola con il conto.
-        val strip = if (finished > 0) 40 else 0
+        // In alto a sinistra: la bottiglia più vicina al tuo obiettivo (per difetto), tante volte quante
+        // l'hai già finita, e un segno quando l'obiettivo è raggiunto.
+        val unit = ContainerPlanner.unitFor(tracker.goalMl)
+        val unitMl = if (unit == Container.GLASS) tracker.glassMl else unit.ml
+        val (finished, rest) = ContainerPlanner.split(tracker.todayMl, unitMl)
+        val reached = tracker.reached
+        val strip = if (finished > 0 || reached) 40 else 0
         val areaWidth = (if (low) (width - 90).coerceAtLeast(48) else width - 20) - strip
         val areaHeight = if (low) height - 14 else height - 40
         val views = RemoteViews(context.packageName, if (low) R.layout.widget_row else R.layout.widget_column)
@@ -43,7 +47,7 @@ internal object WidgetPainter {
         val plan = ContainerPlanner.plan(rest, tracker.glassMl, areaWidth.toFloat(), areaHeight.toFloat())
         val density = context.resources.displayMetrics.density
         val pixels = min(density, MAX_PIXELS / maxOf(areaWidth + strip, areaHeight))
-        views.setImageViewBitmap(R.id.widget_image, paint(plan, areaWidth, areaHeight, strip, finished, pixels))
+        views.setImageViewBitmap(R.id.widget_image, paint(plan, areaWidth, areaHeight, strip, Corner(unit, finished, reached), pixels))
 
         val locale = Language.locale(context)
         val wide = !low && width >= 180
@@ -56,7 +60,7 @@ internal object WidgetPainter {
         return views
     }
 
-    private suspend fun paint(plan: Plan, width: Int, height: Int, strip: Int, finished: Int, pixels: Float): Bitmap {
+    private suspend fun paint(plan: Plan, width: Int, height: Int, strip: Int, corner: Corner, pixels: Float): Bitmap {
         val bitmap = Bitmap.createBitmap(
             ((width + strip) * pixels).roundToInt().coerceAtLeast(1),
             (height * pixels).roundToInt().coerceAtLeast(1),
@@ -83,7 +87,7 @@ internal object WidgetPainter {
             }
             y += rowHeight
         }
-        if (finished > 0) drawFinished(canvas, finished, pixels)
+        if (strip > 0) drawCorner(canvas, corner, pixels)
         if (plan.times > 1) {
             val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -96,21 +100,32 @@ internal object WidgetPainter {
         return bitmap
     }
 
-    /** La bottiglia da 2 L già finita, piccola in alto a sinistra, con il conto se sono più di una. */
-    private suspend fun drawFinished(canvas: Canvas, count: Int, pixels: Float) {
-        val c = Container.BOTTLE_2000
-        val scale = 1.0f * pixels
-        val w = (c.widthCm * scale).roundToInt()
-        val h = (c.heightCm * scale).roundToInt()
-        ContainerRenderer.render(c, 1f, w, h, lookFor(c))?.let { canvas.drawBitmap(it, 3f * pixels, 3f * pixels, null) }
-        if (count > 1) {
-            val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = 12f * pixels
-                isFakeBoldText = true
-                setShadowLayer(5f, 0f, 0f, Color.BLACK)
-            }
-            canvas.drawText("×$count", 3f * pixels, 3f * pixels + h + 13f * pixels, text)
+    private class Corner(val unit: Container, val finished: Int, val reached: Boolean)
+
+    /** In alto a sinistra: la bottiglia già finita con il conto, e la spunta se l'obiettivo è raggiunto. */
+    private suspend fun drawCorner(canvas: Canvas, corner: Corner, pixels: Float) {
+        val c = corner.unit
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 12f * pixels
+            isFakeBoldText = true
+            setShadowLayer(5f, 0f, 0f, Color.BLACK)
+        }
+        var y = 3f * pixels
+        if (corner.reached) {
+            label.color = Color.rgb(0xB6, 0xFF, 0xE0)
+            label.textSize = 15f * pixels
+            canvas.drawText("✓", 4f * pixels, y + 13f * pixels, label)
+            label.color = Color.WHITE
+            label.textSize = 12f * pixels
+            y += 18f * pixels
+        }
+        if (corner.finished > 0) {
+            val scale = 1.0f * pixels
+            val w = (c.widthCm * scale).roundToInt()
+            val h = (c.heightCm * scale).roundToInt()
+            ContainerRenderer.render(c, 1f, w, h, lookFor(c))?.let { canvas.drawBitmap(it, 3f * pixels, y, null) }
+            if (corner.finished > 1) canvas.drawText("×${corner.finished}", 3f * pixels, y + h + 13f * pixels, label)
         }
     }
 

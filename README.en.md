@@ -38,7 +38,7 @@ Every glass you log pours in from the top and raises the level. Tilt your phone 
 
 **Beyond the app**
 - Reminders every 1, 2 or 3 hours, daytime only and only while you are short of your goal.
-- Home screen widget showing what you drank in real glasses and bottles, picked to fit the widget size. Past 2 litres a small finished 2 L bottle appears in the top left (with ×N for more) and the centre starts over with the rest. Tap it to open the app.
+- Home screen widget showing what you drank in real glasses and bottles, picked to fit the widget size. A small bottle in the top left, the largest one that fits your goal, appears once you have finished it (with ×N for more), plus a check mark when you reach your goal; the centre starts over with the rest. Tap it to open the app.
 - Today's water as your live wallpaper: it only moves while you can see it.
 - The app is in Italian and English, defaulting to your phone's language, with a choice in Options.
 - "Liquid glass" interface: glass buttons and sheets that bend the water behind them.
@@ -61,6 +61,9 @@ You need a phone running **Android 7 or later**.
 No account, no ads, no tracking. What you log stays on your phone (unless you export the file) (and in your Android backup, if you use it). The app goes online only when you check for updates, and only to GitHub.
 
 ## What's new
+
+### 0.1.9
+- Widget: the small corner bottle is now the one closest to your goal (rounded down), and a check mark shows once you reach it.
 
 ### 0.1.8
 - The app is also in English, with a language choice in Options (default: your phone's language).
